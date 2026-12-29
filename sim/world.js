@@ -9,7 +9,9 @@ const KIND = [
   { n: 'Sword', cost: 12, hp: 62, dmg: 13, reach: 1.25, rate: .85, shield: 1, time: 2.2 },
   { n: 'Spear', cost: 16, hp: 50, dmg: 14, reach: 2.0, rate: 1.1, shield: 1, time: 2.8 },
   { n: 'Bow', cost: 20, hp: 34, dmg: 6, reach: 1.1, rate: 1.0, shield: 0, time: 3.2 },
-  { n: 'Captain', cost: 0, hp: 200, dmg: 21, reach: 1.45, rate: .7, shield: 1, time: 0 }];
+  { n: 'Captain', cost: 0, hp: 200, dmg: 21, reach: 1.45, rate: .7, shield: 1, time: 0 },
+  { n: 'Catapult', cost: 60, hp: 95, dmg: 36, reach: -1, rate: 4.2, shield: 0, time: 8, max: 3, need: 1 }, // lobs boulders, breaks walls, helpless up close
+  { n: 'Giant', cost: 90, hp: 430, dmg: 40, reach: 1.7, rate: 1.5, shield: 0, time: 12, max: 2, need: 2 }];
 const TYPES = [
   { id: 'dry', n: 'Drylands', d: 'Wide open, fast marches', biome: 2, wood: .06, rock: .04 },
   { id: 'wild', n: 'Wildwood', d: 'Forest slows troops and stops arrows', biome: 1, wood: .34, rock: .03 },
