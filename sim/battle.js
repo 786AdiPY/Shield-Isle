@@ -1,80 +1,117 @@
 /* Shield Isles. Battle Engine: formations, movement, blows, missiles, and the battlefield cut out of the world. */
-import { N, T, W, DT, WOOD, LINE, SHIELD, CHARGE, VOLLEY, KIND, solid, rng, land, tileOf, steer, trail, clearPath } from './world.js';
+import { height, RIVER, N, T, W, DT, WOOD, LINE, SHIELD, CHARGE, VOLLEY, KIND, solid, rng, land, tileOf, steer, trail, clearPath } from './world.js';
+import { EMPIRES, COMMANDERS, perk } from './empires.js';
 import { defenders, nearest } from './army.js';
-import { post, capOf, at, squad, lv, step } from './state.js';
+import { bot, foe as enemy, post, capOf, at, squad, lv, step } from './state.js';
 
 const turn = (a, b, m) => { const d = Math.atan2(Math.sin(b - a), Math.cos(b - a)); return a + Math.max(-m, Math.min(m, d)); };
-const stance = (S, u) => u.g < 0 ? S.teams[u.t].stance : post(S, u.g).o !== u.t && Math.hypot(post(S, u.g).x - u.x, post(S, u.g).y - u.y) < 12 ? CHARGE : LINE;
+const stance = (S, u) => u.g < 0 ? S.teams[u.t].stance : u.g >= 100 && post(S, u.g).form === 'wall' && u.k < 2 ? SHIELD : enemy(S, post(S, u.g).o, u.t) && Math.hypot(post(S, u.g).x - u.x, post(S, u.g).y - u.y) < 12 ? CHARGE : LINE;
 function hurt(S, u, dmg, from, x, y, shot) {
-  if (u.hp <= 0) return; const tm = S.teams[u.t], st = stance(S, u), dx = x - u.x, dy = y - u.y, l = Math.hypot(dx, dy) || 1, front = (Math.cos(u.a) * dx + Math.sin(u.a) * dy) / l > .25; let block = false;
-  if (front && KIND[u.k].shield) { if (st === SHIELD) { dmg *= shot ? .1 : .34; block = true; } else if (st === LINE) { dmg *= shot ? .55 : .78; block = shot; } }
-  if (u.g >= 0 && post(S, u.g).o === u.t) dmg *= 1 - .11 * post(S, u.g).w; // walls and camp stakes help the men behind them
+  // Men around a leader take the blows for him, and nobody interferes with a duel
+  if (u.hp <= 0) return; if (u.k === 3) { const D = S.duel; if (D && (u.t === D.a || u.t === D.b)) { if (!D.blow) return; } else { let near = 0; for (const o of S.units) if (o.t === u.t && o !== u && Math.hypot(o.x - u.x, o.y - u.y) < 3.6) near++; if (near > 1) dmg *= near > 3 ? .3 : .5; } }
+  if (!u.t && from && !S.demo && !S.arena) dmg *= u.k === 3 ? bot(S).leader ?? .6 : bot(S).soft; if (S.god && !u.t) { u.hurt = 0; S.ev.push({ e: 'block', x: u.x, y: u.y, t: 0 }); return; } const tm = S.teams[u.t], st = stance(S, u), dx = x - u.x, dy = y - u.y, l = Math.hypot(dx, dy) || 1, front = (Math.cos(u.a) * dx + Math.sin(u.a) * dy) / l > .25 || u.g >= 100 && post(S, u.g).form === 'square'; let block = false;
+  if (front && KIND[u.k].shield) { if (st === SHIELD) { dmg *= (shot ? .1 : .34) * perk(tm, 'block'); block = true; } else if (st === LINE) { dmg *= shot ? .55 : .78; block = shot; } }
+  if (u.g >= 0 && post(S, u.g).o === u.t) dmg *= (1 - (post(S, u.g).camp ? .15 : .11) * post(S, u.g).w - (post(S, u.g).ft?.tower ? .08 : 0)) * (post(S, u.g).form === 'square' ? .6 : 1); // walls and camp stakes help the men behind them
+  if (S.vil[u.g]?.hill && post(S, u.g).o === u.t && height(x, y) < height(u.x, u.y) - 1) dmg *= .7; // fighting uphill
   if (u.k === 5 && shot) dmg *= .55;
-  dmg *= 1 - .1 * tm.arm; u.hp -= dmg; u.hurt = 0; S.ev.push({ e: block ? 'block' : 'hit', x: u.x, y: u.y, t: u.t });
+  dmg *= (1 - .1 * tm.arm) * perk(tm, 'armor'); u.hp -= dmg; u.hurt = 0; S.ev.push({ e: block ? 'block' : 'hit', x: u.x, y: u.y, t: u.t });
   if (u.hp <= 0) {
-    const o = S.teams[from]; o.kills++; tm.lostN++; o.gold += [3, 3, 3, 25, 12, 20][u.k]; S.ev.push({ e: 'die', x: u.x, y: u.y, t: u.t, k: u.k, a: u.a, fx: -dx / l, fy: -dy / l, by: from });
-    if (u.k === 3) { tm.dead = 9; tm.ax = u.x; tm.ay = u.y; tm.stance = LINE; }
+    const o = S.teams[from]; o.kills++; tm.lostN++; o.gold += [3, 3, 3, 25, 12, 20, 8][u.k]; S.ev.push({ e: 'die', x: u.x, y: u.y, t: u.t, k: u.k, a: u.a, fx: -dx / l, fy: -dy / l, by: from });
+    if (u.k === 3) { tm.ax = u.x; tm.ay = u.y; tm.stance = LINE; tm.hold = null; (S.fallen ||= []).push([u.t, from === u.t ? S.teams.length - 1 : from]); }
   }
 }
 // Closest enemy for everyone, once per step
 function aim(S) {
   const units = S.units;
-  for (const u of units) { let b = null, bd = u.k === 4 ? 300 : 196; for (const e of units) if (e.t !== u.t) { const dx = e.x - u.x, dy = e.y - u.y, d = dx * dx + dy * dy; if (d < bd) { bd = d; b = e; } } u.foe = b; u.fd = Math.sqrt(bd); }
+  for (const u of units) { let b = null, bd = u.k === 4 ? 300 : 196; for (const e of units) if (enemy(S, e.t, u.t)) { const dx = e.x - u.x, dy = e.y - u.y, d = dx * dx + dy * dy; if (d < bd) { bd = d; b = e; } } u.foe = b; u.fd = Math.sqrt(bd); }
 }
+/* Camp formations. Returns [ahead, aside, turn] for each soldier in the order given. */
+function layout(form, l) {
+  const out = l.map(() => [0, 0, 0]), pick = f => l.map((u, i) => f(u) ? i : -1).filter(i => i >= 0), rows = (ids, per, gap, from, deep) => ids.forEach((id, n) => { const r = n / per | 0, w = Math.min(per, ids.length - r * per); out[id] = [from - r * deep, (n % per - (w - 1) / 2) * gap, 0]; });
+  const front = pick(u => u.k < 2), big = pick(u => u.k === 5), far = pick(u => u.k === 2 || u.k === 6), cat = pick(u => u.k === 4);
+  if (form === 'square') { const ids = [...front, ...big], n = ids.length, s = Math.max(1.5, n * .24); ids.forEach((id, i) => { const p = i / Math.max(1, n) * 4, e = p | 0, q = (p - e) * 2 - 1 + (n < 5 ? 1 : 0) * 0; out[id] = [[s, q * s, 0], [-q * s, s, Math.PI / 2], [-s, -q * s, Math.PI], [q * s, -s, -Math.PI / 2]][e]; }); far.forEach((id, i) => { const a = i * 2.4, r = .35 * Math.sqrt(i + .6); out[id] = [Math.cos(a) * r, Math.sin(a) * r, a]; }); cat.forEach((id, i) => out[id] = [0, (i - (cat.length - 1) / 2) * 1.8, 0]); return out; }
+  const wall = form === 'wall', per = wall ? 9 : 8; rows(front, per, wall ? .82 : 1.15, 1.9, .95); const deep = Math.ceil(front.length / per) * .95; rows(big, 3, 2, wall ? 1.2 - deep : 3.4, 2); rows(far, 9, 1.05, 1.2 - deep - (wall && big.length ? 1.6 : 0), 1); rows(cat, 3, 2.3, -.8 - deep - Math.ceil(far.length / 9), 2); return out;
+}
+const WALLA = [.4, 1.17, 1.97, 2.74, 3.54, 4.31, 5.11, 5.88, .7, 2.3, 3.8, 5.4]; // where archers stand along a castle wall, clear of the gates
 function move(S) {
   const { teams, map, units } = S;
   // Where each soldier belongs: a place in the squad, or a post at a village
   const goals = new Map();
-  teams.forEach((tm, t) => {
-    if (tm.wild) return; const own = units.filter(u => u.t === t && u.g < 0 && u.k !== 3), q = own.filter(u => u.k < 3).sort((a, b) => a.k - b.k || a.id - b.id), cols = q.length > 20 ? 7 : q.length > 14 ? 6 : q.length > 5 ? 5 : 3, gap = tm.stance === SHIELD ? .88 : 1.15, cf = Math.cos(tm.af), sf = Math.sin(tm.af), mid = cols >> 1;
+  teams.forEach((T0, t) => {
+    if (T0.wild) return; const tm = T0.hold ? { ...T0, ...T0.hold } : T0, own = units.filter(u => u.t === t && u.g < 0 && u.k !== 3), q = own.filter(u => u.k < 3 || u.k === 6).sort((a, b) => a.k - b.k || a.id - b.id), cols = q.length > 20 ? 7 : q.length > 14 ? 6 : q.length > 5 ? 5 : 3, gap = tm.stance === SHIELD ? .88 : 1.15, cf = Math.cos((tm.hold || tm).af), sf = Math.sin((tm.hold || tm).af), mid = cols >> 1;
     for (let i = 0, slot = 0; i < q.length;) { const row = slot / cols | 0, col = slot % cols; slot++; if (row === 1 && col === mid) continue; const last = Math.min(cols, q.length - i + col), off = row ? col - mid : col - (last - 1) / 2, ah = (1 - row) * gap * 1.02, sd = off * gap; let x = tm.ax + cf * ah - sf * sd, y = tm.ay + sf * ah + cf * sd; if (solid(map[tileOf(x, y)])) { x = tm.ax; y = tm.ay; } goals.set(q[i++].id, [x, y, tm.af]); }
     // Giants lead the line, catapults roll behind it
     const rows = Math.ceil((q.length + 1) / cols); for (const [k, ah, w] of [[5, q.length ? gap + 1.7 : 1.7, 1.9], [4, (1 - rows) * gap - .9, 2.1]]) { const l = own.filter(u => u.k === k); l.forEach((u, i) => { const sd = k === 4 ? [-3.1, 3.1, 0][i % 3] : (i - (l.length - 1) / 2) * w; let x = tm.ax + cf * ah - sf * sd, y = tm.ay + sf * ah + cf * sd; if (solid(map[tileOf(x, y)])) { x = tm.ax; y = tm.ay; } goals.set(u.id, [x, y, tm.af]); }); }
   });
   const posts = {}; for (const u of units) if (u.g >= 0) (posts[u.t + '.' + u.g] ||= []).push(u);
-  for (const k in posts) { const l = posts[k].sort((a, b) => (a.k === 4) - (b.k === 4)), v = post(S, l[0].g); l.forEach((u, i) => { const ring = i < 10 ? 0 : 1, n = ring ? l.length - 10 : Math.min(10, l.length), a = (ring ? i - 10 : i) / n * Math.PI * 2 + .78 + ring * .3, r = v.camp && u.k === 4 ? 1.1 : ring ? 4 : v.camp && l.length < 7 ? 2.2 : 2.9; let x = v.x + Math.cos(a) * r, y = v.y + Math.sin(a) * r; if (solid(map[tileOf(x, y)])) { x = v.x; y = v.y + 2.6; } goals.set(u.id, [x, y, a]); }); }
+  for (const k in posts) { const c = post(S, +k.split('.')[1]); if (!c.camp || c.form === 'ring' || !c.form) continue; const at = layout(c.form, posts[k]), cf = Math.cos(c.face), sf = Math.sin(c.face); posts[k].forEach((u, i) => { const [ah, sd, a] = at[i]; let x = c.x + cf * ah - sf * sd, y = c.y + sf * ah + cf * sd; if (solid(map[tileOf(x, y)])) { x = c.x; y = c.y; } goals.set(u.id, [x, y, c.face + a]); }); delete posts[k]; }
+  for (const k in posts) {
+    const l = posts[k].sort((a, b) => (a.k === 4) - (b.k === 4) || a.id - b.id), v = post(S, l[0].g), own = !v.camp && v.o === l[0].t, wall = own && v.l > 3 && v.w > 1 ? l.filter(u => u.k === 2) : [], cats = l.filter(u => u.k === 4), rest = l.filter(u => u.k !== 4 && !wall.includes(u)); const set = (u, a, r) => { let x = v.x + Math.cos(a) * r, y = v.y + Math.sin(a) * r; if (solid(map[tileOf(x, y)])) { x = v.x + Math.cos(a) * 2.7; y = v.y + Math.sin(a) * 2.7; if (solid(map[tileOf(x, y)])) { x = v.x; y = v.y + 2.6; } } goals.set(u.id, [x, y, a]); };
+    wall.forEach((u, i) => set(u, WALLA[i % 12] + (i / 12 | 0) * .1, 4.25)); cats.forEach((u, i) => set(u, (own ? [1.95, 5.05, .34, 3.5] : [0, 1.57, 3.14, 4.71])[i % 4] + (i / 4 | 0) * .4, v.camp ? 1.1 : own ? 5.8 : 3.9));
+    rest.forEach((u, i) => { const ring = i < 10 ? 0 : i < 22 ? 1 : 2, n = [Math.min(10, rest.length), Math.min(12, rest.length - 10), rest.length - 22][ring]; set(u, (i - [0, 10, 22][ring]) / n * 6.283 + .4 + ring * .3, v.camp && rest.length < 7 ? 2.2 : [2.7, 3.7, 5.6][ring]); });
+  }
   for (const u of units) {
     if (u.k === 3) continue; const G = goals.get(u.id); if (!G) continue; const [gx, gy, ga] = G, st = stance(S, u), d = Math.hypot(gx - u.x, gy - u.y), foe = u.foe, fd = u.fd; let dx = 0, dy = 0, sp = 0, face = ga;
-    const range = u.g < 0 ? st === CHARGE ? 13 : 2.8 : S.battle && u.hurt < 5 ? 15 : 7, leash = u.g < 0 ? st === CHARGE ? 15 : 3.5 : post(S, u.g).o === u.t ? S.battle && u.hurt < 5 ? 14 : 8 : 99, hunt = foe && (u.k < 2 || u.k === 5) && fd < range && d < leash && (st === CHARGE || st === LINE);
+    const range = u.g < 0 ? st === CHARGE ? 13 : 2.8 : S.battle && u.hurt < 5 ? 15 : 7, leash = u.g < 0 ? st === CHARGE ? 15 : 3.5 : post(S, u.g).o === u.t ? S.battle && u.hurt < 5 ? 14 : 8 : 99, hunt = foe && (u.k < 2 || u.k === 5) && !truce(S, u) && fd < range && d < leash && (st === CHARGE || st === LINE);
     if (hunt) { if (fd > KIND[u.k].reach * .8) { [dx, dy] = clearPath(map, u.x, u.y, foe.x, foe.y) ? [(foe.x - u.x) / fd, (foe.y - u.y) / fd] : steer(map, u.x, u.y, foe.x, foe.y); sp = st === CHARGE ? 6.3 : 3.8; } face = Math.atan2(foe.y - u.y, foe.x - u.x); u.ch = st === CHARGE && sp ? u.ch + DT : 0; }
     else { u.ch = 0; if (d > .12) { [dx, dy] = d > 3 && !clearPath(map, u.x, u.y, gx, gy) ? steer(map, u.x, u.y, gx, gy) : [(gx - u.x) / d, (gy - u.y) / d]; sp = Math.min(d > 2.5 ? 6.2 : 5.4, d * 6); if (d > 2.5) face = Math.atan2(dy, dx); } if (foe && fd < (u.g < 0 ? 2.4 : 9) && st !== SHIELD && d < 2.5) face = Math.atan2(foe.y - u.y, foe.x - u.x); }
-    if (map[tileOf(u.x, u.y)] === WOOD) sp *= .8; if (u.k === 4) sp = Math.min(4.3, sp); if (u.k === 5) sp = Math.min(5.2, sp); u.x += dx * sp * DT; u.y += dy * sp * DT; u.v = sp; u.a = turn(u.a, face, 11 * DT);
+    const gr = map[tileOf(u.x, u.y)]; if (gr === WOOD) sp *= .8; else if (gr === RIVER) sp *= .62; if (u.k === 4) sp = Math.min(4.3, sp); if (u.k === 5) sp = Math.min(5.2, sp); if (u.g < 0) sp *= perk(teams[u.t], 'speed') * (teams[u.t].rally > 0 ? 1.15 : 1); u.x += dx * sp * DT; u.y += dy * sp * DT; u.v = sp; u.a = turn(u.a, face, 11 * DT);
   }
 
+}
+/* While two leaders duel, both armies stand and watch */
+const truce = (S, u) => S.duel && u.k !== 3 && (u.t === S.duel.a || u.t === S.duel.b);
+function duel(S) {
+  const D = S.duel, a = capOf(S, D.a), b = capOf(S, D.b); if (!a || !b) { S.duel = null; return; } D.t += DT; a.foe = b; b.foe = a; a.fd = b.fd = Math.hypot(a.x - b.x, a.y - b.y);
+  const ran = [a, b].find(c => Math.hypot(c.x - D.x, c.y - D.y) > 15); if (ran) { for (const c of [a, b]) S.teams[c.t].hold = null; S.duel = null; S.ev.push({ e: 'fled', t: ran.t, who: ran === a ? b.t : a.t }); }
+}
+/* The leader's own swing: hits up to four in front of him, goes through half a shield, throws them back */
+function strike(S, me) {
+  const tm = S.teams[me.t], up = up0(tm); let n = 0; me.hk = tm.human ? .55 : 1.1; me.sw = 1; me.kx += Math.cos(me.a) * 3; me.ky += Math.sin(me.a) * 3; S.ev.push({ e: 'strike', x: me.x + Math.cos(me.a), y: me.y + Math.sin(me.a), t: me.t });
+  const l = S.units.filter(e => enemy(S, e.t, me.t) && e.hp > 0 && !(S.duel && e.k !== 3)).map(e => [e, Math.hypot(e.x - me.x, e.y - me.y)]).filter(([e, d]) => d < 2.6 + (e.k > 3 ? .6 : 0) && (Math.cos(me.a) * (e.x - me.x) + Math.sin(me.a) * (e.y - me.y)) / (d || 1) > .45).sort((a, b) => a[1] - b[1]);
+  for (const [e, d] of l) { if (n++ > 3) break; if (S.duel) S.duel.blow = 1; hurt(S, e, 32 * up * (stance(S, e) === SHIELD && KIND[e.k].shield ? 1.7 : 1), me.t, me.x, me.y); if (e.k !== 4 && e.k !== 5) { e.kx += (e.x - me.x) / (d || 1) * 5; e.ky += (e.y - me.y) / (d || 1) * 5; } } if (S.duel) S.duel.blow = 0; return n;
 }
 function fight(S) {
   const { teams, map, units } = S;
   for (const u of units) {
-    const tm = teams[u.t], K = KIND[u.k], st = stance(S, u); u.cd -= DT; u.hurt += DT; u.sw = Math.max(0, u.sw - DT * 4); if (u.cd > 0 || u.hp <= 0) continue;
-    if (u.k === 4) { siege(S, u, up0(tm)); continue; }
-    const foe = u.foe; if (!foe || foe.hp <= 0) continue; const fd = Math.hypot(foe.x - u.x, foe.y - u.y), up = 1 + .13 * tm.atk;
+    const tm = teams[u.t], K = KIND[u.k], st = stance(S, u); u.cd -= DT; u.hurt += DT; if (u.burn > 0) { u.burn -= DT; u.hp -= 5 * DT; if (u.hp <= 0) hurt(S, Object.assign(u, { hp: .01 }), 1, u.by ?? 0, u.x, u.y); } u.sw = Math.max(0, u.sw - DT * 4); if (u.cd > 0 || u.hp <= 0 || truce(S, u)) continue;
+    if (u.k === 4) { siege(S, u, up0(tm)); continue; } if (u.k === 6) { cast(S, u, up0(tm)); continue; }
+    const foe = u.foe; if (!foe || foe.hp <= 0) continue; if (S.duel && u.k === 3) S.duel.blow = 1; const fd = Math.hypot(foe.x - u.x, foe.y - u.y), up = up0(tm);
     if (fd <= K.reach + .25) {
       let dmg = K.dmg * up * (st === SHIELD ? .7 : 1);
-      if (u.ch > .5 && u.k !== 3) { const dot = Math.cos(foe.a) * (u.x - foe.x) + Math.sin(foe.a) * (u.y - foe.y); if (dot > 0 && stance(S, foe) === SHIELD) { if (foe.k === 1) hurt(S, u, 16, foe.t, foe.x, foe.y); } else { dmg *= u.k === 5 ? 1.6 : 2.3; const kb = foe.k > 3 ? 2 : 7; foe.kx += (foe.x - u.x) / fd * kb; foe.ky += (foe.y - u.y) / fd * kb; } u.ch = 0; }
-      hurt(S, foe, dmg, u.t, u.x, u.y); if (u.k === 5) { S.ev.push({ e: 'slam', x: foe.x, y: foe.y }); for (const e of units) if (e !== foe && e.t !== u.t && e.hp > 0 && Math.hypot(e.x - foe.x, e.y - foe.y) < 1.7) { hurt(S, e, dmg * .55, u.t, u.x, u.y); const d = Math.hypot(e.x - u.x, e.y - u.y) || 1; if (e.k < 4) { e.kx += (e.x - u.x) / d * 6; e.ky += (e.y - u.y) / d * 6; } } } u.cd = K.rate * (.85 + rng(S) * .3); u.sw = 1;
+      if (u.ch > .5 && u.k !== 3) { const dot = Math.cos(foe.a) * (u.x - foe.x) + Math.sin(foe.a) * (u.y - foe.y); if (foe.g >= 100 && post(S, foe.g).form === 'square' || dot > 0 && stance(S, foe) === SHIELD) { if (foe.k === 1) hurt(S, u, 16, foe.t, foe.x, foe.y); } else { const cw = foe.g >= 100 && post(S, foe.g).o === foe.t ? post(S, foe.g).w : 0; dmg *= cw ? 1.3 : (u.k === 5 ? 1.6 : 2.3) * perk(tm, 'charge'); if (cw) hurt(S, u, 9 + 6 * cw, foe.t, foe.x, foe.y); /* running onto the stakes */ const kb = foe.k === 4 || foe.k === 5 ? 2 : 7; foe.kx += (foe.x - u.x) / fd * kb; foe.ky += (foe.y - u.y) / fd * kb; } u.ch = 0; }
+      hurt(S, foe, dmg, u.t, u.x, u.y); if (S.duel) S.duel.blow = 0; if (u.k === 5) { S.ev.push({ e: 'slam', x: foe.x, y: foe.y }); for (const e of units) if (e !== foe && enemy(S, e.t, u.t) && e.hp > 0 && Math.hypot(e.x - foe.x, e.y - foe.y) < 1.7) { hurt(S, e, dmg * .55, u.t, u.x, u.y); const d = Math.hypot(e.x - u.x, e.y - u.y) || 1; if (e.k !== 4 && e.k !== 5) { e.kx += (e.x - u.x) / d * 6; e.ky += (e.y - u.y) / d * 6; } } } u.cd = K.rate * (.85 + rng(S) * .3); u.sw = 1;
     } else if (u.k < 3 && fd > 2.5 && (u.k === 2 && st !== CHARGE || u.k === 2 && u.g >= 0 || st === VOLLEY && u.am > 0) && fd < (u.k === 2 ? 13 : 9.5)) {
-      const pool = units.filter(e => e.t !== u.t && Math.abs(e.x - u.x) < fd + 2.5 && Math.hypot(e.x - u.x, e.y - u.y) < fd + 2.5), e = pool[rng(S) * pool.length | 0], d = Math.hypot(e.x - u.x, e.y - u.y);
-      S.shots.push({ x: u.x, y: u.y, gx: e.x + (rng(S) - .5) * 1.2, gy: e.y + (rng(S) - .5) * 1.2, p: 0, life: d / 15 + .15, t: u.t, k: u.k, dmg: (u.k === 2 ? 13 : 17) * up }); if (u.k !== 2) u.am--; u.cd = (u.k === 2 ? st === VOLLEY ? 1.5 : 2.3 : 2) * (.8 + rng(S) * .4); u.sw = 1; S.ev.push({ e: 'shot', x: u.x, y: u.y, t: u.t });
+      const pool = units.filter(e => enemy(S, e.t, u.t) && Math.abs(e.x - u.x) < fd + 2.5 && Math.hypot(e.x - u.x, e.y - u.y) < fd + 2.5), e = pool[rng(S) * pool.length | 0], d = Math.hypot(e.x - u.x, e.y - u.y);
+      S.shots.push({ x: u.x, y: u.y, gx: e.x + (rng(S) - .5) * 1.2, gy: e.y + (rng(S) - .5) * 1.2, p: 0, life: d / 15 + .15, t: u.t, k: u.k, dmg: (u.k === 2 ? 13 * perk(tm, 'bow') * (u.g >= 100 && post(S, u.g).form === 'line' ? 1.2 : 1) : 17) * up }); if (u.k !== 2) u.am--; u.cd = (u.k === 2 ? st === VOLLEY ? 1.5 : 2.3 : 2) * (.8 + rng(S) * .4) * (u.k === 2 ? perk(tm, 'draw') : 1); u.sw = 1; S.ev.push({ e: 'shot', x: u.x, y: u.y, t: u.t });
     }
   }
-  for (const s of S.shots) if ((s.p += DT / s.life) >= 1) { if (s.k === 4) { crash(S, s); continue; } let hit = null, hd = .8; for (const u of units) if (u.t !== s.t && u.hp > 0) { const d = Math.hypot(u.x - s.gx, u.y - s.gy); if (d < hd) { hd = d; hit = u; } } if (hit) hurt(S, hit, s.dmg * (map[tileOf(hit.x, hit.y)] === WOOD ? .5 : 1), s.t, s.x, s.y, true); }
+  for (const s of S.shots) if ((s.p += DT / s.life) >= 1) { if (s.k === 4) { crash(S, s); continue; } if (s.k === 6) { blaze(S, s); continue; } let hit = null, hd = .8; for (const u of units) if (enemy(S, u.t, s.t) && u.hp > 0) { const d = Math.hypot(u.x - s.gx, u.y - s.gy); if (d < hd) { hd = d; hit = u; } } if (hit) hurt(S, hit, s.dmg * (map[tileOf(hit.x, hit.y)] === WOOD ? .5 : 1), s.t, s.x, s.y, true); }
   S.shots = S.shots.filter(s => s.p < 1); for (const u of units) { delete u.foe; delete u.fd; } S.units = S.units.filter(u => u.hp > 0);
 
 }
-const up0 = tm => 1 + .13 * tm.atk;
+const up0 = tm => (1 + .13 * tm.atk) * (tm.rally > 0 ? 1.3 : 1);
+function cast(S, u, up) { // a fireball at the thickest bunch in reach
+  const near = S.units.filter(e => enemy(S, e.t, u.t) && e.hp > 0 && Math.hypot(e.x - u.x, e.y - u.y) < 12.5 && Math.hypot(e.x - u.x, e.y - u.y) > 1.8); if (!near.length || u.v > 4) return;
+  let best = near[0], n = -1; for (let i = 0; i < 6; i++) { const e = near[rng(S) * near.length | 0], c = near.filter(o => Math.hypot(o.x - e.x, o.y - e.y) < 2).length; if (c > n) { n = c; best = e; } }
+  u.a = Math.atan2(best.y - u.y, best.x - u.x); S.shots.push({ x: u.x, y: u.y, gx: best.x + (rng(S) - .5), gy: best.y + (rng(S) - .5), p: 0, life: Math.hypot(best.x - u.x, best.y - u.y) / 11 + .15, t: u.t, k: 6, dmg: KIND[6].dmg * up * perk(S.teams[u.t], 'fire') }); u.cd = KIND[6].rate * (.85 + rng(S) * .3); u.sw = 1; S.ev.push({ e: 'cast', x: u.x, y: u.y, t: u.t });
+}
+function blaze(S, s) { // bursts, then keeps burning whoever it caught
+  S.ev.push({ e: 'blaze', x: s.gx, y: s.gy, t: s.t }); for (const u of S.units) if (enemy(S, u.t, s.t) && u.hp > 0) { const d = Math.hypot(u.x - s.gx, u.y - s.gy); if (d < 1.9) { hurt(S, u, s.dmg * (1 - d / 4), s.t, s.x, s.y); u.burn = 2.5; u.by = s.t; } }
+}
 function siege(S, u, up) { // a catapult has to stand still to throw, and can't reach anyone right next to it
-  if (u.v > .7) return; const f = u.foe && u.foe.hp > 0 && u.fd > 4.5 ? u.foe : null, v = S.vil.find(v => v.o !== u.t && v.w > 0 && Math.hypot(v.x - u.x, v.y - u.y) < 17 && (S.battle ? S.battle.v === v.i : f && f.g === v.i)); if (!f && !v) return;
+  if (u.v > .7) return; const f = u.foe && u.foe.hp > 0 && u.fd > 4.5 ? u.foe : null, v = S.vil.find(v => enemy(S, v.o, u.t) && v.w > 0 && Math.hypot(v.x - u.x, v.y - u.y) < 17 && (S.battle ? S.battle.v === v.i : f && f.g === v.i)); if (!f && !v) return;
   let x, y; if (v && (!f || rng(S) < .5)) { const a = Math.atan2(u.y - v.y, u.x - v.x) + (rng(S) - .5); x = v.x + Math.cos(a) * 4; y = v.y + Math.sin(a) * 4; } else { x = f.x + (rng(S) - .5) * 1.6; y = f.y + (rng(S) - .5) * 1.6; }
-  u.a = Math.atan2(y - u.y, x - u.x); S.shots.push({ x: u.x, y: u.y, gx: x, gy: y, p: 0, life: Math.hypot(x - u.x, y - u.y) / 12 + .35, t: u.t, k: 4, dmg: KIND[4].dmg * up }); u.cd = KIND[4].rate * (.9 + rng(S) * .2); u.sw = 1; S.ev.push({ e: 'fling', x: u.x, y: u.y });
+  u.a = Math.atan2(y - u.y, x - u.x); S.shots.push({ x: u.x, y: u.y, gx: x, gy: y, p: 0, life: Math.hypot(x - u.x, y - u.y) / 12 + .35, t: u.t, k: 4, dmg: KIND[4].dmg * up }); u.cd = KIND[4].rate * (.9 + rng(S) * .2) * perk(S.teams[u.t], 'reload'); u.sw = 1; S.ev.push({ e: 'fling', x: u.x, y: u.y });
 }
 function crash(S, s) { // boulder lands: everyone close is hit, four hits knock a village's walls down a level
-  S.ev.push({ e: 'boom', x: s.gx, y: s.gy }); for (const u of S.units) if (u.t !== s.t && u.hp > 0) { const d = Math.hypot(u.x - s.gx, u.y - s.gy); if (d < 2.2) { hurt(S, u, s.dmg * (1 - d / 4), s.t, s.x, s.y); if (u.k < 4) { u.kx += (u.x - s.gx) / (d || 1) * 4; u.ky += (u.y - s.gy) / (d || 1) * 4; } } }
-  for (const v of S.vil) if (v.o !== s.t && v.w > 0 && Math.hypot(v.x - s.gx, v.y - s.gy) < 6 && (v.hit = (v.hit || 0) + 1) > 3) { v.hit = 0; v.w--; S.ev.push({ e: 'breach', t: s.t, v: v.i, x: s.gx, y: s.gy }); }
+  S.ev.push({ e: 'boom', x: s.gx, y: s.gy }); for (const u of S.units) if (enemy(S, u.t, s.t) && u.hp > 0) { const d = Math.hypot(u.x - s.gx, u.y - s.gy); if (d < 2.2) { hurt(S, u, s.dmg * (1 - d / 4), s.t, s.x, s.y); if (u.k !== 4 && u.k !== 5) { u.kx += (u.x - s.gx) / (d || 1) * 4; u.ky += (u.y - s.gy) / (d || 1) * 4; } } }
+  for (const v of S.vil) if (enemy(S, v.o, s.t) && v.w > 0 && Math.hypot(v.x - s.gx, v.y - s.gy) < 6 && (v.hit = (v.hit || 0) + 1) >= 4 * perk(S.teams[s.t], 'breach')) { v.hit = 0; v.w--; S.ev.push({ e: 'breach', t: s.t, v: v.i, x: s.gx, y: s.gy }); }
 }
-const BULK = [.37, .37, .37, .37, .8, .72];
+const BULK = [.37, .37, .37, .37, .8, .72, .37];
 function jostle(S) {
   const { map } = S, U = S.units;
-  for (let i = 0; i < U.length; i++) for (let j = i + 1; j < U.length; j++) { const a = U[i], b = U[j], dx = b.x - a.x; if (dx > 2.1 || dx < -2.1) continue; const dy = b.y - a.y; if (dy > 2.1 || dy < -2.1) continue; const d = Math.hypot(dx, dy) || .01, r = (BULK[a.k] + BULK[b.k]) * (a.t === b.t ? 1 : 1.28); if (d < r) { const p = (r - d) / d * .4, wa = a.k > 2 ? .15 : 1, wb = b.k > 2 ? .15 : 1; a.x -= dx * p * wa; a.y -= dy * p * wa; b.x += dx * p * wb; b.y += dy * p * wb; } }
+  for (let i = 0; i < U.length; i++) for (let j = i + 1; j < U.length; j++) { const a = U[i], b = U[j], dx = b.x - a.x; if (dx > 2.1 || dx < -2.1) continue; const dy = b.y - a.y; if (dy > 2.1 || dy < -2.1) continue; const d = Math.hypot(dx, dy) || .01, r = (BULK[a.k] + BULK[b.k]) * (a.t === b.t ? 1 : 1.28); if (d < r) { const p = (r - d) / d * .4, wa = a.k > 2 && a.k < 6 ? .15 : 1, wb = b.k > 2 && b.k < 6 ? .15 : 1; a.x -= dx * p * wa; a.y -= dy * p * wa; b.x += dx * p * wb; b.y += dy * p * wb; } }
   for (const u of U) {
     u.x += u.kx * DT; u.y += u.ky * DT; u.kx *= .86; u.ky *= .86; const cx = u.x / T | 0, cy = u.y / T | 0;
     for (let y = cy - 1; y <= cy + 1; y++) for (let x = cx - 1; x <= cx + 1; x++) {
@@ -88,11 +125,13 @@ function jostle(S) {
 /* A battlefield is cut out of the world: the attackers, the garrison, anyone close by, and the land they stand on.
    Everything else waits until it is resolved. */
 const FIELD = 30;
-function engage(S, i) { const v = S.vil[i], me = capOf(S, 0); if (S.battle || !me || v.o === 0 || Math.hypot(v.x - me.x, v.y - me.y) > 22) return; const q = squad(S, 0).length; S.battle = { v: i, x: v.x, y: v.y, sent: q, foes: defenders(S, v).length, k0: S.teams[0].kills, r: v.o, t: S.time }; S.seen[i] = S.time; S.ev.push({ e: 'battle', t: 0, v: i }); }
+function engage(S, i) { const v = S.vil[i], me = capOf(S, 0); if (S.battle || !me || !enemy(S, v.o, 0) || Math.hypot(v.x - me.x, v.y - me.y) > 22) return; const q = squad(S, 0).length; S.battle = { v: i, x: v.x, y: v.y, sent: q, foes: defenders(S, v).length, k0: S.teams[0].kills, r: v.o, t: S.time }; S.seen[i] = S.time; S.ev.push({ e: 'battle', t: 0, v: i }); }
+/* Walking up to a village starts the fight for it, no button needed */
+function enter(S, me) { const L = S.vil[S.left ?? -1]; if (L && Math.hypot(L.x - me.x, L.y - me.y) > 15) S.left = -1; for (const v of S.vil) if (v !== L && enemy(S, v.o, 0) && Math.hypot(v.x - me.x, v.y - me.y) < (v.hill ? 16.5 : S.goal === v.i ? 13 : 8.5) && squad(S, 0).length) return engage(S, v.i); }
 function resolve(S, how) { // survivors, casualties, ownership, captured resources
   const b = S.battle, v = S.vil[b.v], win = how === 'won', o = S.teams[b.r], alive = S.units.filter(u => u.t === 0 && u.g < 0 && u.k !== 3).length; let loot = 0;
   if (win) { loot = 25 + 20 * lv(v); if (!o.wild) { const c = Math.floor(Math.min(90, o.gold * .4)); o.gold -= c; loot += c; } S.teams[0].gold += loot; }
   S.battle = null; S.goal = -1; S.seen[b.v] = S.time; S.ev.push({ e: 'report', t: 0, how, v: b.v, sent: b.sent, alive: Math.min(alive, b.sent), extra: Math.max(0, alive - b.sent), foes: S.teams[0].kills - b.k0, loot, secs: S.time - b.t });
-  if (how === 'withdrew') { const me = capOf(S, 0), h = me && nearest(S, me.x, me.y, 0); if (h) S.march = { v: h.i, flee: 1, path: trail(S.map, me.x, me.y, h.x, h.y + 2.6), i: 0 }; }
+  if (how === 'withdrew') { S.left = b.v; const me = capOf(S, 0), h = me && nearest(S, me.x, me.y, 0); if (h) S.march = { v: h.i, flee: 1, path: trail(S.map, me.x, me.y, h.x, h.y + 2.6), i: 0 }; }
 }
-export { turn, stance, hurt, aim, move, fight, jostle, FIELD, engage, resolve };
+export { layout, strike, duel, truce, enter, turn, stance, hurt, aim, move, fight, jostle, FIELD, engage, resolve };
