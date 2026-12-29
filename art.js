@@ -1,6 +1,6 @@
 /* Shield Isles: renderer, quantized meshes, characters and weapons */
 const $ = s => document.querySelector(s), { N, T, W, KIND, EMPIRES, COMMANDERS } = War;
-const TEAM = [...EMPIRES.map(e => ({ n: e.who, c: e.c })), { n: 'Locals', c: '#a07f52' }]; // index 5 is the free villages
+const TEAM = [...EMPIRES.map(e => ({ n: e.who, c: e.c })), { n: 'Locals', c: '#a07f52' }]; // the last one is the free villages
 const BIOME = [ // soft meadow palettes: spring, autumn, golden, highland
   { sky: '#5fa9d8', haze: '#cfe4ea', base: '#93b053', trees: [0, 1, 2, 0, 2], g: ['#9dba58', '#89a84c'], leaf: ['#94b46c', '#edbfae', '#f0d09c', '#7dab84'], flowers: ['#f5b5c2', '#ffffff', '#f5b5c2', '#a694e0'], path: '#cfa06a' },
   { sky: '#6cabd0', haze: '#ecdcc4', base: '#a8a654', trees: [0, 2, 1, 6, 2], g: ['#b5ad58', '#9b9c4c'], leaf: ['#e6a064', '#dd8659', '#efc878', '#b9ab60'], flowers: ['#f8d37c', '#f3a681', '#ffffff'], path: '#bd8d5c' },
@@ -16,6 +16,7 @@ const ICON = {
   sword: '<path d="M26 3l3 3-15 17-5-5z" fill="#8fa0b8"/><path d="M29 6L14 23l-2-2L28 5z" fill="#62728c"/><path d="M6 15l11 11-2 2L4 17zM8 22l3 3-5 5-3-3z" fill="#8a4f2a"/>',
   spear: '<path d="M4 28L22 10" stroke="#8a4f2a" stroke-width="4"/><path d="M29 3l-3 12-9-9z" fill="#8fa0b8"/><path d="M29 3l-3 12-4.500-4.500z" fill="#62728c"/>',
   bow: '<path d="M8 3c18 2 21 14 21 21" stroke="#8a4f2a" stroke-width="4" fill="none"/><path d="M8 3l21 21M4 28L20 12" stroke="#62728c" stroke-width="2"/><path d="M24 8l-2 8-6-6z" fill="#62728c"/>',
+  horse: '<path d="M8 30c0-6 3-9 1-12l-4 2-3-4 8-9 1-5 4 3c8 1 14 8 14 17v8z" fill="#9a6238"/><path d="M15 5c8 1 14 8 14 17v8h-5c1-9-2-15-10-19z" fill="#4a2f22"/><circle cx="11" cy="11" r="1.700" fill="#241a18"/><path d="M4 15l7-1M11 14l4 8" stroke="#ffc52e" stroke-width="2" fill="none"/>',
   atk: '<path d="M16 3l11 12h-7v14h-8V15H5z" fill="#f0443e"/>',
   arm: '<path d="M4 6l12-3 12 3v11c0 6-6 10-12 13C10 27 4 23 4 17z" fill="#8fa0b8"/><path d="M16 3l12 3v11c0 6-6 10-12 13z" fill="#62728c"/>'
 };
@@ -28,7 +29,7 @@ let gl;
 try { gl = new THREE.WebGLRenderer({ canvas: $('#gl'), antialias: true, powerPreference: 'high-performance' }) } catch (e) { $('#play').textContent = 'This browser cannot draw 3D'; $('#play').disabled = true; throw e }
 gl.outputEncoding = THREE.sRGBEncoding; gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap; // shadows are only used while baking the light map
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(26, 1, .4, 720), YAW = Math.PI / 4;
-const SUN = new THREE.Vector3(58, 66, -30), lamps = () => { const s = new THREE.DirectionalLight('#ffe7bd', .9); s.position.copy(SUN); return [new THREE.HemisphereLight('#e9f3ff', '#b7b487', .7), s]; }; scene.add(...lamps());
+const SUN = new THREE.Vector3(58, 66, -30), lamps = () => { const s = new THREE.DirectionalLight('#ffe7bd', .9); s.position.copy(SUN); return [new THREE.HemisphereLight('#e9f3ff', '#b7b487', .7), s]; }; const LAMPS = lamps(), TORCH = new THREE.PointLight('#ff9a4a', 0, 17, 1.6); scene.add(...LAMPS, TORCH);
 
 const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), V2 = new THREE.Vector3(), COL = new THREE.Color();
 const box = (x, y, z) => new THREE.BoxGeometry(x, y, z), cone = (r, h, n) => new THREE.ConeGeometry(r, h, n), cyl = (a, b, h, n) => new THREE.CylinderGeometry(a, b, h, n);
@@ -65,42 +66,68 @@ const crest = (y, q = .23, t = .062) => [brush(q, t), w, 0, y, -.02, 0, Math.PI 
 const tunic = (q = 1) => [[cyl(.19 * q, .27 * q, .46, 14), w, 0, .56, 0], [ball(.2 * q), w, 0, .75, 0], [cyl(.27 * q, .33 * q, .2, 14), w2, 0, .3, 0]];
 const BODY = [
   { a: [...tunic()], b: [...face(.98), ...arms(skin), [cyl(.262, .27, .07, 14), wood, 0, .43, 0]] },
-  { a: [...tunic(.96)], b: [...face(.98), ...arms(skin), [cyl(.255, .262, .07, 14), wood, 0, .43, 0]] },
-  { a: [...tunic(.92), [bowl(.26), w, 0, .99, -.025, -.3], [cone(.14, .26, 10), w, 0, 1.2, -.16, -.9], [cyl(.2, .28, .2, 12), w2, 0, .8, -.02]], b: [...face(.98), ...arms('#7d6a4a'), [cyl(.09, .07, .5, 9), wood, .1, .66, -.24, .15, 0, .35], [cone(.05, .14, 5), '#fff', .2, .96, -.26], [cyl(.25, .256, .06, 14), wood, 0, .43, 0]] },
+  { a: [[cyl(.18, .24, .4, 14), w, 0, .6, 0], [ball(.192), w, 0, .75, 0]], b: [...face(.98), ...arms(skin), [cyl(.245, .33, .26, 14), '#efe3c8', 0, .3, 0], [cyl(.25, .258, .07, 14), wood, 0, .43, 0]] },
+  { a: [[bowl(.265), w, 0, .99, -.025, -.3], [cone(.15, .32, 10), w, 0, 1.21, -.17, -.9], [cyl(.2, .3, .22, 12), w, 0, .8, -.02], [cyl(.262, .27, .09, 14), w2, 0, .42, 0]], b: [...tunic(.92).map(([g, , ...r]) => [g, '#e9dcb8', ...r]), ...face(.98), ...arms('#7d6a4a'), [cyl(.1, .08, .56, 9), '#7a4a2a', .12, .7, -.25, .15, 0, .35], ...[[.2, 1.02], [.27, .97], [.14, 1.04]].map(([x, y]) => [cone(.05, .16, 5), '#fff', x, y, -.27])] },
   { a: [...tunic(1.08), [new THREE.CylinderGeometry(.27, .46, .86, 12, 1, true, Math.PI - 1.15, 2.3), w, 0, .5, -.05]], b: [...face(1.02), ...arms(skin, .66, .32), [cyl(.285, .29, .08, 14), gold, 0, .43, 0], [ball(.08, 8, 6), gold, .21, .84, .06], [ball(.08, 8, 6), gold, -.21, .84, .06]] },
   { a: [...tunic(.92)], b: [...face(.98), [cyl(.33, .37, .035, 16), '#ecd07c', 0, 1.09, 0], [bowl(.2), '#dfbd62', 0, 1.09, 0], ...arms(skin), [cyl(.25, .256, .06, 14), wood, 0, .43, 0]] },
   { a: [[cyl(.31, .37, .24, 14), w, 0, .33, 0], [cyl(.325, .325, .07, 14), w2, 0, .46, 0], [cap(.055, .56), w, .02, .74, .2, 0, 0, .75]], b: [[ball(.35), '#dba27a', 0, .68, 0], [ball(.31), '#dba27a', 0, .84, -.02], ...face(1.12, '#e6ad84'), [brush(.17, .06, Math.PI), '#8a4a2c', 0, 1.02, .1, .2, 0, Math.PI], [bowl(.215), '#8a4a2c', 0, 1.15, -.02, -.25], [ball(.14, 9, 7), '#dba27a', .38, .9, 0], [ball(.14, 9, 7), '#dba27a', -.38, .9, 0], [cap(.1, .3), '#e6ad84', -.44, .64, .05, .2, 0, -.15], [cap(.1, .26), '#e6ad84', .44, .68, .12, .6, 0, .15]] },
-  { a: [[cyl(.17, .36, .72, 14), w, 0, .42, 0], [ball(.2), w, 0, .76, 0], [cone(.27, .52, 14), w, 0, 1.36, -.03, -.12], [cyl(.36, .36, .03, 16), w2, 0, 1.1, 0]], b: [...face(.98), ...arms('#e9dcc0'), [cone(.13, .3, 8), '#f1ece0', 0, .8, .15, Math.PI - .25], [cyl(.29, .3, .06, 14), gold, 0, .5, 0], [new THREE.OctahedronGeometry(.05), gold, .1, 1.3, .16], [new THREE.OctahedronGeometry(.04), gold, -.08, 1.45, .1]] }];
+  { a: [[cone(.28, .62, 14), w, 0, 1.42, -.03, -.12], [cyl(.4, .4, .035, 16), w2, 0, 1.1, 0], [cyl(.3, .34, .1, 14), w, 0, .22, 0]], b: [[cyl(.17, .35, .7, 14), '#5b35a8', 0, .42, 0], [ball(.2), '#5b35a8', 0, .76, 0], ...face(.98), ...arms('#e9dcc0'), [cone(.13, .3, 8), '#f1ece0', 0, .8, .15, Math.PI - .25], [cyl(.29, .3, .06, 14), gold, 0, .5, 0], [new THREE.OctahedronGeometry(.05), gold, .1, 1.3, .16], [new THREE.OctahedronGeometry(.04), gold, -.08, 1.45, .1]] }];
 /* What each empire wears on its head. A is team coloured, B keeps its own colour (gold on a commander). */
 const ring3 = (q, t, n = 16) => new THREE.TorusGeometry(q, t, 7, n);
-const HEAD = [
+const BRZ = '#cf9440', BRZ2 = '#a87430', HEAD = [
   { a: [crest(1.06)], b: helm(1.02) },
   { a: [[ball(.075, 8, 6), w, 0, 1.42, 0], [cone(.05, .2, 8), w, 0, 1.52, 0], [cyl(.2, .25, .2, 14), w2, 0, .87, -.06]], b: [[cone(.25, .36, 16), steel, 0, 1.2, 0], [cyl(.255, .26, .07, 16), gold, 0, 1.03, 0], [box(.045, .2, .05), steel2, 0, .95, .235]] },
   { a: [[cone(.17, .3, 14), w, 0, 1.3, 0], [ball(.05, 8, 6), w2, 0, 1.46, 0]], b: [[ring3(.17, .085), '#fbf7ec', 0, 1.1, 0, Math.PI / 2], [ring3(.14, .07), '#efe8d6', 0, 1.2, 0, Math.PI / 2 + .12], [box(.03, .16, .04), gold, 0, 1.24, .2]] },
   { a: [[ball(.06, 8, 6), w, 0, 1.46, 0], [box(.05, .02, .3), w, 0, 1.4, -.16, .5]], b: [[cone(.21, .36, 14), steel2, 0, 1.24, 0], [ring3(.2, .07), '#6a4a30', 0, 1.05, 0, Math.PI / 2], [box(.1, .22, .07), '#6a4a30', .19, .92, -.02], [box(.1, .22, .07), '#6a4a30', -.19, .92, -.02]] },
   { a: [[ring3(.165, .095), w, 0, 1.1, 0, Math.PI / 2 - .14], [ball(.18, 12, 8), w2, 0, 1.13, -.02], [ball(.075, 8, 6), w, .06, 1.26, .08]], b: [[ball(.04, 7, 5), gold, 0, 1.14, .25], [cone(.02, .16, 6), '#fff', 0, 1.26, .22]] },
+  { a: [[brush(.27, .075, 3.5), w, 0, 1.05, -.03, 0, Math.PI / 2, -.15]], b: [[bowl(.25), BRZ, 0, 1.02, 0], [cyl(.262, .275, .05, 16), BRZ2, 0, 1.0, 0], [box(.045, .2, .05), BRZ2, 0, .95, .235], [box(.13, .24, .06), BRZ, .15, .88, .165, 0, .75], [box(.13, .24, .06), BRZ, -.15, .88, .165, 0, -.75], [cyl(.25, .3, .16, 14, 1), BRZ2, 0, .9, -.05]] },
+  { a: [[cone(.07, .3, 8), w, 0, 1.52, -.01], [box(.05, .3, .02), w, .05, 1.3, -.25, .2, 0, .15], [box(.05, .3, .02), w, -.05, 1.28, -.25, .2, 0, -.15], [cyl(.248, .252, .05, 16), w2, 0, 1.07, 0]], b: [[bowl(.24), '#4b4a55', 0, 1.02, 0], [cyl(.05, .1, .14, 10), gold, 0, 1.31, 0], [cyl(.245, .33, .2, 14), '#3a3842', 0, .9, -.045], [box(.12, .1, .04), gold, 0, 1.08, .235]] },
+  { a: [[ball(.055, 8, 6), w, 0, .8, .19], [cyl(.21, .23, .04, 14), w2, 0, 1.19, 0], [cyl(.345, .355, .035, 16), w, 0, .885, -.03]], b: [[bowl(.25), '#2e2f3a', 0, 1.03, 0], [cyl(.255, .35, .17, 16), '#3b3c49', 0, .97, -.03], [box(.34, .03, .14), '#2e2f3a', 0, 1.05, .25, .25], [new THREE.TorusGeometry(.2, .028, 6, 16, Math.PI), gold, 0, 1.36, .19, 0, 0, Math.PI], [ball(.045, 8, 6), gold, 0, 1.15, .24]] },
   { a: [], b: [[bowl(.225), '#8a6748', 0, 1.01, 0], [ring3(.215, .03), '#6d4f36', 0, 1.0, 0, Math.PI / 2]] }];
 const WEAPON = [
   [[box(.09, .62, .05), steel, 0, .42, 0], [box(.26, .06, .08), gold, 0, .1, 0], [box(.07, .18, .07), wood, 0, 0, 0]],
   [[box(.06, 2.1, .06), wood, 0, .45, 0], [cone(.1, .34, 4), steel, 0, 1.64, 0]],
-  [[box(.06, .4, .07), wood, 0, 0, .1], [box(.06, .4, .06), wood, 0, .33, -.02, -.6], [box(.06, .4, .06), wood, 0, -.33, -.02, .6], [box(.015, .95, .015), w, 0, 0, -.13]],
+  [[box(.075, .42, .085), '#c98e58', 0, 0, .14], [box(.07, .5, .075), wood, 0, .42, .01, -.55], [box(.07, .5, .075), wood, 0, -.42, .01, .55], [box(.02, 1.24, .02), '#fffdf6', 0, 0, -.13]],
   [[box(.12, .8, .06), '#eef3fa', 0, .52, 0], [box(.34, .08, .1), gold, 0, .1, 0], [box(.08, .2, .08), wood, 0, 0, 0]]];
 const CLUB = [[cyl(.07, .05, .5, 6), wood, 0, .1, 0], [cyl(.17, .1, .6, 7), '#a9683a', 0, .6, 0], [cone(.06, .16, 4), steel, .18, .7, 0, 0, 0, -1.57], [cone(.06, .16, 4), steel, -.18, .6, 0, 0, 0, 1.57], [cone(.06, .16, 4), steel, 0, .76, .18, 1.57]];
 const MAXU = 240, live = new THREE.Group(); scene.add(live);
 const inst = (parts, n = MAXU, sh = false) => { const m = new THREE.InstancedMesh(build(parts), mat, n); m.count = 0; m.castShadow = sh; m.frustumCulled = false; m.setColorAt(0, WHITE); live.add(m); return m; };
 const BA = BODY.map(b => inst(b.a)), BB = BODY.map(b => inst(b.b)), WP = WEAPON.map(b => inst(b));
-WP[5] = inst(CLUB, 24); WP[6] = inst([[cyl(.028, .035, 1.5, 7), wood, 0, .35, 0], [ring3(.09, .022, 12), gold, 0, 1.14, 0], [ball(.075, 9, 7), '#ff9b3d', 0, 1.14, 0]], 40);
+WP[5] = inst(CLUB, 24); WP[6] = inst([[cyl(.028, .035, 1.5, 7), wood, 0, .35, 0], [ring3(.09, .022, 12), gold, 0, 1.14, 0], [ball(.12, 10, 8), '#ff9b3d', 0, 1.18, 0]], 40);
 const HA = HEAD.map(h => h.a.length ? inst(h.a) : null), HB = HEAD.map(h => inst(h.b)), GILT = new THREE.Color(1.25, .86, .3);
-// Far soldiers: one simple figure in two draws instead of eight
-const LOA = inst([[cyl(.2, .31, .62, 7), w, 0, .5, 0], [cyl(.32, .32, .05, 8), w, -.25, .6, .24, Math.PI / 2], [ball(.17, 6, 4), w, 0, 1.14, -.02]]), LOB = inst([[ball(.2, 7, 5), skin, 0, .98, 0], [box(.32, .24, .16), '#6d4a33', 0, .12, 0], [box(.05, .8, .05), steel, .34, .9, .16]]);
+// Far soldiers: fewer corners, but each type keeps its own outline: round shield, tall shield and spear, bow, pointed hat
+const face0 = [ball(.2, 7, 5), skin, 0, .98, 0], feet0 = [box(.32, .24, .16), '#6d4a33', 0, .12, 0], body0 = (c, d = c) => [[cyl(.19, .25, .38, 7), c, 0, .62, 0], [cyl(.25, .32, .24, 7), d, 0, .32, 0]], cap0 = [new THREE.SphereGeometry(.245, 8, 4, 0, 6.283, 0, 1.76), steel, 0, 1.02, 0], comb0 = [box(.07, .16, .46), w, 0, 1.27, -.02];
+const FARS = [
+  { a: [...body0(w, w2), [cyl(.33, .33, .05, 10), w, -.25, .6, .26, Math.PI / 2], comb0], b: [face0, feet0, cap0, [cyl(.37, .37, .03, 10), steel, -.25, .6, .245, Math.PI / 2], [box(.09, .66, .05), '#eef3fa', .36, .98, .16], [box(.26, .07, .08), gold, .36, .64, .16]] },
+  { a: [[cyl(.19, .25, .38, 7), w, 0, .62, 0], [box(.46, .84, .06), w, -.25, .62, .28], comb0], b: [face0, feet0, cap0, [cyl(.25, .32, .24, 7), '#efe3c8', 0, .32, 0], [box(.52, .9, .04), steel, -.25, .62, .25], [box(.055, 2.1, .055), wood, .36, 1.05, .12], [cone(.11, .36, 4), '#eef3fa', .36, 2.25, .12]] },
+  { a: [[new THREE.SphereGeometry(.265, 8, 4, 0, 6.283, 0, 1.76), w, 0, .99, -.03, -.3], [cone(.14, .32, 6), w, 0, 1.21, -.17, -.9], [cyl(.2, .3, .2, 7), w, 0, .8, 0]], b: [face0, feet0, ...body0('#e9dcb8'), [cyl(.1, .08, .56, 6), '#7a4a2a', .12, .7, -.25, .15, 0, .35], [cone(.09, .16, 4), '#fff', .22, 1.02, -.27], [box(.075, .42, .085), '#c98e58', -.3, .66, .44], [box(.07, .5, .075), wood, -.3, 1.08, .31, -.55], [box(.07, .5, .075), wood, -.3, .24, .31, .55], [box(.025, 1.24, .025), '#fffdf6', -.3, .66, .17]] },
+  { a: [[cone(.28, .62, 8), w, 0, 1.42, -.03, -.12], [cyl(.4, .4, .035, 10), w2, 0, 1.1, 0]], b: [face0, [cyl(.17, .35, .7, 8), '#5b35a8', 0, .42, 0], [cone(.13, .3, 6), '#f1ece0', 0, .8, .15, Math.PI - .25], [cyl(.035, .035, 1.5, 5), wood, .36, .8, .14], [ball(.13, 6, 4), '#ff9b3d', .36, 1.6, .14]] }].map(f => [inst(f.a), inst(f.b)]);
 const GLOW = new THREE.InstancedMesh(new THREE.SphereGeometry(.16, 8, 6), new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), 420); GLOW.count = 0; GLOW.frustumCulled = false; GLOW.setColorAt(0, WHITE); live.add(GLOW);
 const CATB = inst([[box(.16, .2, 1.9), wood, .46, .42, 0], [box(.16, .2, 1.9), wood, -.46, .42, 0], [box(1.1, .16, .18), '#a9683a', 0, .44, .8], [box(1.1, .16, .18), '#a9683a', 0, .44, -.8], [box(.14, .95, .16), '#a9683a', .46, .92, .2], [box(.14, .95, .16), '#a9683a', -.46, .92, .2], [box(1.1, .16, .16), wood, 0, 1.36, .2], [box(.1, .8, .1), wood, .46, .8, .55, -.6], [box(.1, .8, .1), wood, -.46, .8, .55, -.6]], 24), CATT = inst([[box(.05, .34, 1.2), w, .56, .5, 0], [box(.05, .34, 1.2), w, -.56, .5, 0], [box(.7, .3, .06), w, 0, 1.26, .31]], 24),
   CATA = inst([[box(.12, .12, 1.9), '#c98e58', 0, 0, -.5], [cyl(.26, .18, .18, 8), dark, 0, .06, -1.4], [box(.44, .34, .3), '#8e9bb3', 0, -.05, .5]], 24), WHEEL = inst([[cyl(.34, .34, .12, 10), wood, 0, 0, 0, 0, 0, Math.PI / 2], [cyl(.12, .12, .16, 6), steel2, 0, 0, 0, 0, 0, Math.PI / 2], [box(.13, .56, .08), '#c98e58', 0, 0, 0], [box(.13, .08, .56), '#c98e58', 0, 0, 0]], 96), STONE = inst([[new THREE.IcosahedronGeometry(.27, 0), '#8f98aa']], 40);
 const LEG = inst([[cyl(.075, .065, .28, 8), skin, 0, -.12, 0], [ball(.09, 8, 6), '#6d4a33', 0, -.23, .03]], MAXU * 2);
+/* Horses. The coat is tinted per animal, the blanket wears the team colour, and the legs swing on their own. */
+const COAT = ['#a8693c', '#7a452a', '#c9a071', '#8f8a86', '#54392e'].map(c => new THREE.Color(c).convertSRGBToLinear()), coat = '#ffffff', coat2 = '#dcd6d0', HBK = .82;
+const HORSE = { c: [[cap(.27, .72), coat, 0, HBK, -.02, Math.PI / 2], [ball(.29), coat, 0, HBK + .02, -.36], [ball(.27), coat, 0, HBK + .02, .38], [cap(.145, .42), coat, 0, HBK + .4, .62, .62], [cap(.115, .26), coat, 0, HBK + .68, .93, 1.95], [ball(.1), coat2, 0, HBK + .6, 1.1], [cone(.045, .15, 6), coat, .07, HBK + .88, .8], [cone(.045, .15, 6), coat, -.07, HBK + .88, .8]],
+  b: [[box(.07, .56, .16), '#3a2a26', 0, HBK + .5, .48, .62], [box(.06, .16, .1), '#3a2a26', 0, HBK + .86, .88, .9], [cap(.06, .4), '#3a2a26', 0, HBK - .12, -.7, .35], [ball(.022, 6, 5), dark, .1, HBK + .74, .92], [ball(.022, 6, 5), dark, -.1, HBK + .74, .92], [box(.25, .035, .035), gold, 0, HBK + .64, 1.0], [box(.03, .03, .34), '#6a4a30', .12, HBK + .56, .84, .5], [box(.03, .03, .34), '#6a4a30', -.12, HBK + .56, .84, .5], [box(.34, .08, .36), '#6a4a30', 0, HBK + .3, .02]],
+  a: [[cyl(.31, .37, .5, 14, 1).scale(1, 1, 1.35), w, 0, HBK + .02, 0], [cyl(.375, .375, .05, 14, 1).scale(1, 1, 1.35), w2, 0, HBK - .2, 0], [box(.3, .3, .03), w, 0, HBK + .02, .665, -.15]] };
+const HOC = inst(HORSE.c, 160), HOB = inst(HORSE.b, 160), HOA = inst(HORSE.a, 160), HLEG = inst([[cyl(.075, .05, .42, 8), coat, 0, -.2, 0], [cyl(.05, .045, .2, 8), coat2, 0, -.46, 0], [cyl(.06, .07, .09, 8), '#3a2a26', 0, -.58, 0]], 640);
+const FARH = [inst([[box(.5, .42, .7), w, 0, HBK, 0], ...[[cyl(.19, .25, .38, 7), w, 0, 1.42, 0]]], 160), inst([[box(.42, .44, 1.2), coat, 0, HBK, 0], [box(.2, .62, .26), coat, 0, HBK + .45, .62, .5], [box(.18, .22, .42), coat, 0, HBK + .7, .88, .3], [box(.12, .62, .12), coat2, .14, .32, .42], [box(.12, .62, .12), coat2, -.14, .32, .42], [box(.12, .62, .12), coat2, .14, .32, -.46], [box(.12, .62, .12), coat2, -.14, .32, -.46]], 160), inst([[ball(.2, 7, 5), skin, 0, 1.78, 0], [new THREE.SphereGeometry(.245, 8, 4, 0, 6.283, 0, 1.76), steel, 0, 1.82, 0], [box(.05, .05, 2.1), wood, .36, 1.5, .5], [cone(.1, .34, 4), '#eef3fa', .36, 1.5, 1.7, Math.PI / 2]], 160)];
+function rider(t, a, o) { // drawn into the matrix that soldier() has just set up
+  const n = o.flash ? HURT : WHITE, c = o.flash ? HURT : teamCol[t], hc = o.flash ? HURT : COAT[(o.id || 0) % COAT.length], hop = Math.abs(Math.sin(o.walk * .5)) * .13 * o.run, tip = Math.sin(o.walk * .5 + .6) * .07 * o.run;
+  if (o.lo) { put(FARH[0], local(0, hop, 0), c); put(FARH[1], local(0, hop, 0), hc); put(FARH[2], local(0, hop, 0), n); return; }
+  const b = () => local(0, hop, 0, tip); put(HOC, b(), hc); put(HOB, b(), n); put(HOA, b(), c); for (const [x, z, f] of [[.14, .42, 0], [-.14, .42, .5], [.14, -.42, 2.6], [-.14, -.42, 3.1]]) put(HLEG, local(x, .64 + hop, z, Math.sin(o.walk * .5 + f) * .85 * o.run), hc);
+  const y = .82 + hop, hit = o.sw > 0 ? Math.sin(o.sw * Math.PI) : 0; for (const x of [-1, 1]) put(LEG, local(x * .3, y + .22, .1, -.5, 0, x * .3), n); put(BA[0], local(0, y - .06, 0, tip + o.run * .16), c); put(BB[0], local(0, y - .06, 0, tip + o.run * .16), n); const m = local(0, y - .06, 0, tip + o.run * .16); if (HA[t]) put(HA[t], m, c); put(HB[t], m, n); if (o.bare) return;
+  if (t === 7) put(KATANA, local(.38, y + .55, .2 + hit * .3, .5 + hit * 1.3), n); else put(WP[1], local(.38, y + .5, .1 + hit * .55, (o.run > .5 ? 1.25 : .3) + hit * .4), n);
+}
 const oval = (q, t, k, n = 20) => { const g = new THREE.CylinderGeometry(q, q, t, n).rotateX(Math.PI / 2).scale(1, k, 1); return g; }, rim = new THREE.TorusGeometry(.33, .028, 6, 24).scale(1, 1.36, 1);
+const TALA = inst([[box(.5, .92, .05), w], [box(.05, .8, .02), w2, 0, 0, .035], [box(.42, .05, .02), w2, 0, .2, .035], [box(.42, .05, .02), w2, 0, -.2, .035]]), TALB = inst([[box(.57, .99, .035), steel, 0, 0, -.012], [ball(.085, 9, 7), gold, 0, 0, .05]]);
 const SHA = inst([[oval(.33, .05, 1.36), w], [box(.05, .8, .02), w2, 0, 0, .03], [box(.56, .05, .02), w2, 0, 0, .03]]), SHB = inst([[rim, steel, 0, 0, .01], [ball(.075, 9, 7), gold, 0, 0, .05]]);
+/* Two empires fight with their own gear: the round Spartan shield, and the long curved sword */
+const ASPA = inst([[cyl(.47, .47, .05, 26), w, 0, 0, 0, Math.PI / 2], [cyl(.4, .4, .02, 26), w2, 0, 0, .025, Math.PI / 2]], 120), ASPB = inst([[new THREE.TorusGeometry(.46, .045, 7, 28), BRZ, 0, 0, .015], [box(.065, .5, .03), '#ffd977', .1, .01, .045, 0, 0, .42], [box(.065, .5, .03), '#ffd977', -.1, .01, .045, 0, 0, -.42]], 120);
+const KATANA = inst([[box(.05, .4, .045), '#eef3fa', 0, .32, 0], [box(.05, .36, .045), '#eef3fa', 0, .67, -.03, -.17], [box(.05, .2, .04), '#eef3fa', 0, .92, -.095, -.34], [cyl(.09, .09, .03, 10), gold, 0, .12, 0], [cyl(.035, .035, .24, 8), '#2e2f3a', 0, 0, 0]], 120);
 const DISC = new THREE.InstancedMesh(new THREE.CircleGeometry(.42, 12).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#1b1830', transparent: true, opacity: .26, depthWrite: false }), MAXU * 2); DISC.count = 0; DISC.frustumCulled = false; DISC.setColorAt(0, WHITE); live.add(DISC);
-const JAV = inst([[box(.05, .05, 1.1), wood], [cone(.08, .26, 4), steel, 0, 0, .65, Math.PI / 2]], 160), BIT = inst([[ball(.09, 6, 5), w]], 260);
+const JAV = inst([[box(.05, .05, 1.1), wood], [cone(.08, .26, 4), steel, 0, 0, .65, Math.PI / 2]], 160), BIT = inst([[ball(.09, 6, 5), w]], 620);
 const put = (m, mx, c) => { const i = m.count++; if (i >= m.instanceMatrix.count) { m.count--; return; } m.setMatrixAt(i, mx); m.setColorAt(i, c); };
 const A = new THREE.Matrix4(), B = new THREE.Matrix4(), P = new THREE.Matrix4();
 const local = (x, y, z, rx = 0, ry = 0, rz = 0, s = 1) => { B.compose(V.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz)), V2.set(s, s, s)); return P.multiplyMatrices(A, B); };
@@ -108,18 +135,20 @@ const local = (x, y, z, rx = 0, ry = 0, rz = 0, s = 1) => { B.compose(V.set(x, y
 const shade = (c, k) => '#' + new THREE.Color(c).multiplyScalar(k).getHexString();
 const M = new THREE.Matrix4();
 function soldier(k, t, x, z, a, o) { // t is an empire number
-  const G0 = o.g || 0; A.compose(V.set(x, (o.y || 0) + G0, z), Q.setFromEuler(E.set(o.rx || 0, Math.PI / 2 - a, 0, 'YXZ')), V2.setScalar(k === 3 ? 1.22 : k === 4 ? .85 : k === 5 ? 2.15 : 1)); E.order = 'XYZ'; M.copy(A); B.makeTranslation(x, .045 + G0, z); if (k === 5) B.scale(V.set(2, 1, 2)); if (!o.rx && G0 >= 0) put(DISC, B, WHITE);
+  const G0 = o.g || 0; A.compose(V.set(x, (o.y || 0) + G0, z), Q.setFromEuler(E.set(o.rx || 0, Math.PI / 2 - a, 0, 'YXZ')), V2.setScalar(k === 3 ? 1.22 : k === 4 ? .85 : k === 5 ? 2.15 : 1)); E.order = 'XYZ'; M.copy(A); B.makeTranslation(x, .045 + G0, z); if (k === 5) B.scale(V.set(2, 1, 2)); if (k === 7) B.scale(V.set(1.7, 1, 1.7)); if (!o.rx && G0 >= 0) put(DISC, B, WHITE);
+  if (k === 7) return rider(t, a, o);
   const c = o.flash ? HURT : teamCol[t], n = o.flash ? HURT : WHITE, bob = Math.abs(Math.sin(o.walk)) * .07 * o.run, sw = Math.sin(o.walk) * .8 * o.run;
-  if (o.lo && k !== 5) { put(LOA, local(0, bob, 0), c); put(LOB, local(0, bob, 0), n); return; }
+  if (o.lo && k !== 5 && k !== 4 && !o.bare) { const f = FARS[k === 6 ? 3 : k === 3 ? 0 : k]; put(f[0], local(0, bob, 0), c); put(f[1], local(0, bob, 0), n); return; }
   A.copy(M); if (k !== 6) { put(LEG, local(.13, .3, 0, sw), n); put(LEG, local(-.13, .3, 0, -sw), n); }
   put(BA[k], local(0, bob, 0, o.run * .1), c); put(BB[k], local(0, bob, 0, o.run * .1), n);
   if (k < 2 || k === 3) { const m = local(0, bob + (k === 3 ? .04 : 0), 0, o.run * .1); if (HA[t]) put(HA[t], m, c); put(HB[t], m, o.flash ? HURT : k === 3 ? GILT : WHITE); }
   const hit = o.sw > 0 ? Math.sin(o.sw * Math.PI) : 0; if (o.bare) return;
-  if (k === 0 || k === 3 || k === 5) put(WP[k], local(.36, .58 + bob, .16 + hit * .35, .35 + hit * 1.5), n);
+  if (k === 0 || k === 3 || k === 5) put(t === 7 && k !== 5 ? KATANA : WP[k], local(.36, .58 + bob, .16 + hit * .35, .35 + hit * 1.5), n);
   else if (k === 1) put(WP[1], local(.36, .62 + bob, .1 + hit * .5, o.brace ? 1.35 : .12 + hit * 1.3), n);
   else if (k === 2) put(WP[2], local(-.3, .66 + bob, .3), n);
   else if (k === 6) { put(WP[6], local(.36, .42 + bob + hit * .3, .14, .1 - hit * .5), n); }
-  if (KIND[k]?.shield) { const up = o.brace; put(SHA, local(up ? 0 : -.3, (up ? .72 : .58) + bob, up ? .42 : .26, 0, up ? 0 : -.35), c); put(SHB, local(up ? 0 : -.3, (up ? .72 : .58) + bob, up ? .42 : .26, 0, up ? 0 : -.35), n); }
+  if (t === 5 && (k < 2 || k === 3)) { const up = o.brace, m = local(up ? 0 : -.32, (up ? .7 : .62) + bob, up ? .44 : .27, 0, up ? 0 : -.35); put(ASPA, m, c); put(ASPB, m, n); }
+  else if (k === 1) { const up = o.brace, m = local(up ? 0 : -.3, (up ? .72 : .6) + bob, up ? .42 : .27, 0, up ? 0 : -.35); put(TALA, m, c); put(TALB, m, n); } else if (KIND[k]?.shield) { const up = o.brace; put(SHA, local(up ? 0 : -.3, (up ? .72 : .58) + bob, up ? .42 : .26, 0, up ? 0 : -.35), c); put(SHB, local(up ? 0 : -.3, (up ? .72 : .58) + bob, up ? .42 : .26, 0, up ? 0 : -.35), n); }
 }
 
 function catapult(t, x, z, a, o) { // rolls when it moves, arm snaps up when it throws, then winds back

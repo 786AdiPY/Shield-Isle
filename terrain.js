@@ -2,7 +2,7 @@
 /* ---------- How high things stand ---------- */
 let spans = [];
 function gy(x, z) { // ground under a pair of feet: up the mountain, down in the water, or on a bridge
-  const h = War.height(x, z); if (h) return h; const t = S.map[Math.min(N - 1, Math.max(0, z / T | 0)) * N + Math.min(N - 1, Math.max(0, x / T | 0))]; if (t !== War.RIVER && t !== War.BRIDGE) return 0;
+  const h = War.height(x, z); if (h) return h; if (coastal()) return bed(War.coast(x, z)); const t = S.map[Math.min(N - 1, Math.max(0, z / T | 0)) * N + Math.min(N - 1, Math.max(0, x / T | 0))]; if (t !== War.RIVER && t !== War.BRIDGE) return 0;
   for (const b of spans) { const dx = x - b.x, dz = z - b.y, a = Math.cos(b.a) * dx + Math.sin(b.a) * dz, s = Math.cos(b.a) * dz - Math.sin(b.a) * dx, k = a / b.l * 2; if (Math.abs(s) < 1.5 && Math.abs(k) < 1.05) return .1 + .42 * Math.max(0, 1 - k * k); }
   let d = 9; for (const p of War.rivers(S.type, S.seed)) for (let i = 0; i < p.length; i += 1) { const q = Math.hypot(p[i][0] - x, p[i][1] - z); if (q < d) d = q; } return d > 1.6 ? 0 : -.34 * Math.min(1, (1.6 - d) * 1.4);
 }
@@ -17,9 +17,9 @@ function plateau(H, b, r) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g;
 }
 /* The far range: jagged peaks with snow, all in one mesh */
-function range(b, r) {
-  const pos = [], col = [], rock = lin(mixc('#8b8c93', b.haze, .25)), foot = lin(mixc(b.base, b.haze, .25)), wh = lin('#fbfcff'); for (let n = 0; n < 46; n++) {
-    const a = n / 46 * 6.283 + r() * .1, q = W * .76 + 26 + r() * 62, X = W / 2 + Math.cos(a) * q, Z = W / 2 + Math.sin(a) * q, h = 20 + r() * 34 * (q > W * .76 + 50 ? 1.25 : .8), w = h * (.62 + r() * .35), M = 11, lv = [[0, 1], [.2, .72], [.45, .47], [.72, .22], [1, 0]], s = r() * 9; const P = lv.map(([y, k], j) => Array.from({ length: M }, (_, i) => { const t = i / M * 6.283, f = k * w * (1 + (j ? .22 : .1) * Math.sin(i * 2.3 + s + j)) + (j === 4 ? .2 : 0); return [X + Math.cos(t) * f, h * (y + (j && j < 4 ? .05 * Math.sin(i * 3.1 + s) : 0)) - 1.5, Z + Math.sin(t) * f]; }));
+function range(b, r) { const isles = S.type === 'isles', M0 = isles ? 13 : 46;
+  const pos = [], col = [], rock = lin(mixc('#8b8c93', b.haze, .25)), foot = lin(mixc(b.base, b.haze, .25)), wh = lin('#fbfcff'); for (let n = 0; n < M0; n++) {
+    const a = n / M0 * 6.283 + r() * (isles ? .4 : .1), q = W * .76 + (isles ? 70 : 26) + r() * 62, X = W / 2 + Math.cos(a) * q, Z = W / 2 + Math.sin(a) * q, h = (20 + r() * 34 * (q > W * .76 + 50 ? 1.25 : .8)) * (isles ? .72 : 1), w = h * (.62 + r() * .35), M = 11, lv = [[0, 1], [.2, .72], [.45, .47], [.72, .22], [1, 0]], s = r() * 9; const P = lv.map(([y, k], j) => Array.from({ length: M }, (_, i) => { const t = i / M * 6.283, f = k * w * (1 + (j ? .22 : .1) * Math.sin(i * 2.3 + s + j)) + (j === 4 ? .2 : 0); return [X + Math.cos(t) * f, h * (y + (j && j < 4 ? .05 * Math.sin(i * 3.1 + s) : 0)) - 1.5, Z + Math.sin(t) * f]; }));
     const tri = (p, c, d) => { const y = (p[1] + c[1] + d[1]) / 3 / h; COL.copy(foot).lerp(rock, Math.min(1, y * 3)); if (y > .56 + Math.sin(p[0]) * .06 && h > 28) COL.lerp(wh, .9); COL.multiplyScalar(.9 + r() * .16); for (const v of [p, c, d]) { pos.push(...v); col.push(COL.r, COL.g, COL.b); } };
     for (let j = 0; j < 4; j++) for (let i = 0; i < M; i++) { const p = P[j][i], c = P[j][(i + 1) % M], d = P[j + 1][i], e = P[j + 1][(i + 1) % M]; tri(p, d, c); tri(c, d, e); }
   }
@@ -79,7 +79,7 @@ function ringWall(w, l, c) {
 }
 function settlement(v, i, c, own) {
   const l = v.l, ps = [...keepOf(l, c, own, i), ...ringWall(v.w, l, c)]; War.huts(i).forEach(([a, b], j) => ps.push(...shift(own === 3 ? ger(.92, c) : l > 2 ? townhouse(c, i * 5 + j + 2, j % 2 ? PLB : PLA) : cottage(c, i * 5 + j + 2, j % 2 ? PLB : PLA), a * T, b * T)));
-for (const k in v.ft || {}) ps.push(...feature(k, c, v)); return ps;
+for (const k in v.ft || {}) if (k !== 'port') ps.push(...feature(k, c, v)); return ps;
 }
 function townhouse(c, seed, wall) { const r = rnd(seed), h = 2.3 + r() * .4; return [[box(1.6, 1.1, 1.5), STONE1, 0, .55, 0], [box(1.78, h - 1.1, 1.68), wall, 0, 1.1 + (h - 1.1) / 2, 0], ...[-.8, -.27, .27, .8].map(x => [box(.09, h - 1.1, .06), TIM, x, 1.1 + (h - 1.1) / 2, .85]), [box(1.8, .1, .08), TIM, 0, 1.12, .85], [box(1.8, .1, .08), TIM, 0, h - .04, .85], ...shift(shingles(2.02, 1.35, 1.92, c, r), 0, 0, h), ...door(-.3, .76), ...pane(.42, .62, .76), ...pane(-.53, 1.72, .86), ...pane(.53, 1.72, .86), ...pane(.9, 1.7, 0, Math.PI / 2), [box(.32, 1.1, .32), QU2, .45, h + 1, -.4], ...bush(.95, 1, .26)]; }
 
