@@ -5,6 +5,7 @@ import { order, nearest } from './army.js';
 import { TECH, knows } from './research.js';
 import { admiral, voyage, afloat, dockOf } from './navy.js';
 import { island } from './world.js';
+import { head, footing } from './fort.js';
 import { bot, foe, lead, heavy, capOf, men, at, squad, owns, lv, total } from './state.js';
 
 function think(S, t) {
@@ -27,7 +28,7 @@ function think(S, t) {
     A.think = (S.demo ? 1 : B.react) * (.7 + rng(S) * .6); const might = l => l.reduce((a, u) => a + (u.k === 5 ? 5 : u.k === 4 || u.k > 5 ? 2 : 1), 0), q = squad(S, t), mq = might(q), foesAt = v => might(S.units.filter(u => foe(S, u.t, t) && D(u, v) < 8)), by = might(q.filter(u => D(u, me) < 10));
     // Keep a watch at every village, call up the rest
     if (!S.battle) for (const v of mineV) { const g = at(S, t, v.i).length, keep = v.home === t ? 2 : 0, danger = foesAt(v); if (!danger && g > keep && q.length < lead(S, t) && D(v, me) < 46) order(S, t, { c: 'take', v: v.i, n: g - keep }); if (D(v, me) < 6 && g < keep && q.length > 7 && !danger) order(S, t, { c: 'send', v: v.i, n: keep - g }); }
-    let best = -1e9; A.aim = -1; const f0 = tileOf(me.x, me.y);
+    let best = -1e9; A.aim = -1; const f0 = tileOf(...footing(S, me));
     if (!me.sea) for (const v of S.vil) {
       const foes = foesAt(v), far = field(S.map, tileOf(v.x, v.y + 2.6))[f0]; let s = -far * .8; if (far > 9998) continue;
       if (v.o === t) { if (!foes) continue; s += 26 + (v.home === t ? 10 : 0) - Math.max(0, foes - by - at(S, t, v.i).length) * 4; } else { if (!foe(S, v.o, t)) continue; if (mq < foes * (1.15 + .11 * v.w) + 2 || !S.demo && (S.time < B.first || mineV.length >= mineAhead && !(S.time > B.peace && v.o && !S.teams[v.o].wild)) || !S.teams[v.o].wild && S.time < B.peace || !S.demo && v.home === 0 && v.o === 0 && S.time < B.home) continue; s += 24 + lv(v) * 2 + (mq - foes) * .8 + (S.teams[v.o].wild ? 4 : S.time > 240 ? 8 : 0); }
@@ -35,7 +36,7 @@ function think(S, t) {
     }
     A.last = A.aim; const close = S.units.filter(u => foe(S, u.t, t) && D(u, me) < 13); let want = LINE; A.foe = 0;
     if (close.length) {
-      const e = close.reduce((a, b) => D(a, me) < D(b, me) ? a : b), d = D(e, me), es = stance(S, e), r = by / might(close), chg = tm.rest <= 0 && d < 9; A.foe = d < 10 ? 1 : 0; A.ex = e.x; A.ey = e.y; A.flee = r < .4 && by < 6 || A.weak;
+      const e = close.reduce((a, b) => D(a, me) < D(b, me) ? a : b), d = D(e, me), es = stance(S, e), r = by / might(close), chg = tm.rest <= 0 && d < 9; A.foe = d < 10 ? 1 : 0; A.ex = e.x; A.ey = e.y; A.eh = e.h || 0; A.flee = r < .4 && by < 6 || A.weak;
       if (es === CHARGE && d < 11 && e.g < 0) want = SHIELD; else if (es === VOLLEY) want = chg && r > .6 ? CHARGE : SHIELD; else if (es === SHIELD) want = by > 4 && d > 3.5 && me.am > 0 ? VOLLEY : chg && r > 1.2 ? CHARGE : SHIELD; else want = chg && r > .9 && rng(S) < .7 ? CHARGE : d < 10 && r < 1.5 ? rng(S) < .5 ? VOLLEY : SHIELD : LINE;
       if (tm.stance === CHARGE && tm.wind > 0 && r > .5) want = CHARGE;
     } else A.flee = A.weak;
@@ -46,12 +47,12 @@ function think(S, t) {
   }
   // Nothing left to take on this island: look across the water
   if (wet) { const reach = me.sea ? null : island(S.map, me.x, me.y), go = voyage(S, t, me, () => { if (A.aim >= 0 && S.vil[A.aim].o !== t || A.foe || A.flee || !S.demo && S.time < B.first) return null; const mq = squad(S, t).length; if (mq < 6) return null; let b = null, bs = -1e9; for (const v of S.vil) { if (!foe(S, v.o, t) || !dockOf(S, v) || island(S.map, v.x, v.y + 2.6) === reach) continue; const wild = S.teams[v.o].wild, foes = S.units.filter(u => foe(S, u.t, t) && D(u, v) < 8).length; if (mq < foes * (1.1 + .1 * v.w) + 1 || !S.demo && (mineV.length >= mineAhead && !(S.time > B.peace && !wild)) || !wild && S.time < B.peace || !S.demo && v.home === 0 && v.o === 0 && S.time < B.home) continue; const s = 20 - D(v, me) * .3 - foes + (wild ? 4 : 6) + rng(S) * 4; if (s > bs) { bs = s; b = v.i; } } return b; }); if (go) { for (const c of go.cmds || []) order(S, t, c); return { x: go.x, y: go.y, stance: go.stance ?? A.stance, hit: me.sea ? 0 : swing }; } }
-  const v = A.aim >= 0 && !A.flee ? S.vil[A.aim] : nearest(S, me.x, me.y, t); let x = 0, y = 0; const go = (gx, gy) => { const d = steer(S.map, me.x, me.y, gx, gy); x = d[0]; y = d[1]; };
-  if (A.stance === CHARGE && A.foe) go(A.ex, A.ey); else if (A.stance === VOLLEY && A.foe && !A.flee) { } else if (v && Math.hypot(v.x - me.x, v.y + 2.6 - me.y) > 1.2) {
+  const v = A.aim >= 0 && !A.flee ? S.vil[A.aim] : nearest(S, me.x, me.y, t); let x = 0, y = 0; const go = (gx, gy, gh = 0) => { const d = head(S, me, gx, gy, gh); x = d[0]; y = d[1]; };
+  if (A.stance === CHARGE && A.foe) go(A.ex, A.ey, A.eh); else if (A.stance === VOLLEY && A.foe && !A.flee) { } else if (v && Math.hypot(v.x - me.x, v.y + 2.6 - me.y) > 1.2) {
     go(v.x, v.y + 2.6); let far = 0, all = 0; for (const u of S.units) if (u.t === t && u.g < 0 && u.k !== 3) { all++; const d = Math.hypot(u.x - me.x, u.y - me.y); if (d > 7 && d < 40) far++; } if (all && far / all > .4 && !A.foe) { x *= .25; y *= .25; }
   }
   // Marching beside an ally: hold the line on his flank and copy his formation
-  if (tm.join != null) { const L = S.teams[tm.join], c = capOf(S, tm.join); if (!c || foe(S, t, tm.join)) tm.join = null; else { const s = Math.min(9, 6 + squad(S, tm.join).length * .16), gx = c.x - Math.sin(L.af) * s, gy = c.y + Math.cos(L.af) * s, d = Math.hypot(gx - me.x, gy - me.y); x = y = 0; if (L.stance === CHARGE && A.foe) { go(A.ex, A.ey); } else if (d > .5) { go(gx, gy); const k = Math.min(1, d / 2.5); x *= k; y *= k; } return { x, y, stance: L.stance === CHARGE && !A.foe ? LINE : L.stance, face: L.af }; } }
+  if (tm.join != null) { const L = S.teams[tm.join], c = capOf(S, tm.join); if (!c || foe(S, t, tm.join)) tm.join = null; else { const s = Math.min(9, 6 + squad(S, tm.join).length * .16), gx = c.x - Math.sin(L.af) * s, gy = c.y + Math.cos(L.af) * s, d = Math.hypot(gx - me.x, gy - me.y); x = y = 0; if (L.stance === CHARGE && A.foe) { go(A.ex, A.ey, A.eh); } else if (d > .5) { go(gx, gy); const k = Math.min(1, d / 2.5); x *= k; y *= k; } return { x, y, stance: L.stance === CHARGE && !A.foe ? LINE : L.stance, face: L.af }; } }
   return { x, y, stance: A.stance, hit: swing };
 }
 /* Training arena: a rival that does exactly what the panel says */

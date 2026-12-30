@@ -61,20 +61,24 @@ function track(S) {
 }
 const progress = (S, o) => { const G = GOALS[o.k]; if (!G || o.done || o.miss) return ''; const v = G.now(S); return o.k === 'fast' ? `${Math.floor(v)} of ${o.n} min` : G.keep ? 'So far, so good' : o.n > 1 ? `${Math.min(o.n, v)}/${o.n}` : ''; };
 /* c carries over: tech, blades, armor, coins, veterans, boons, and the last lands and rivals so they don't repeat */
+/* One word or number decides every land of a run: the same seed gives the same maps, rivals and gifts, chapter by chapter */
+const hash = t => { let h = 2166136261; for (const c of String(t).trim().toLowerCase()) h = Math.imul(h ^ c.codePointAt(0), 16777619); h ^= h >>> 13; h = Math.imul(h, 1274126177); return (h ^ h >>> 16) >>> 0; };
+const seedOf = (t, ch = 0) => /^\d{1,9}$/.test(String(t).trim()) && !ch ? Math.max(1, +t) : 1 + hash(ch ? `${String(t).trim().toLowerCase()}/${ch}` : t) % 999999, fresh = () => String(100000 + Math.random() * 899999999 | 0);
+const placeOf = (ch, off = 0) => ch % 3 === 2 ? ch % 2 ? 'isles' : 'lake' : ['cross', 'dry', 'wild', 'high'][(ch - 1 + off) % 4], first = t => ({ type: placeOf(1, hash(t) % 4), seed: seedOf(t, 1) });
 function chapter(c, emp) {
-  const ch = c.ch, order = ['cross', 'dry', 'wild', 'high'], type = ch % 3 === 2 ? ch % 2 ? 'isles' : 'lake' : order[(ch - 1 + (c.off || 0)) % 4], rivals = ch < 3 ? 1 : ch < 6 ? 2 : 3;
-  const S = create({ emp, cmd: emp * 2, type, rivals, diff: 1, heirs: ch > 4, tough: ch > 9 ? 2 : ch > 4 ? 1 : 0, seed: 1 + Math.random() * 99999 | 0 }), tm = S.teams[0]; S.story = c; S.bot = pace(ch);
+  c.seed ||= fresh(); const ch = c.ch, type = placeOf(ch, c.off), rivals = ch < 3 ? 1 : ch < 6 ? 2 : 3;
+  const S = create({ emp, cmd: emp * 2, type, rivals, diff: 1, heirs: ch > 4, tough: ch > 9 ? 2 : ch > 4 ? 1 : 0, seed: seedOf(c.seed, ch) }), tm = S.teams[0]; S.story = c; S.bot = pace(ch);
   Object.assign(tm, { tech: { ...c.tech }, atk: c.atk || 0, arm: c.arm || 0, boon: { ...c.boon }, gold: Math.max(70, Math.min(260, c.gold || 0)) + (c.coins || 0) }); c.coins = 0;
   const v = S.vil[0]; (c.vets || []).forEach((k, i) => spawn(S, 0, k, v.x + Math.cos(i * 1.3) * 3, v.y + Math.sin(i * 1.3) * 3));
   const names = S.teams.slice(1).filter(t => !t.wild).map(t => COMMANDERS[t.cmd].n), list = names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0];
   c.title = `Chapter ${ch}`; c.text = (ch === 1 ? START[emp] + ' ' : `Your banner reaches ${PLACE[type]}. `) + LINES[(ch * 7 + (c.off || 0)) % LINES.length](list); c.goal = `Defeat ${list}`; c.name = name(ch); aims(S); return S;
 }
-function begin(emp, medals = 0) { return chapter({ ch: 1, vets: Array(Math.min(6, Math.floor(medals / 5))).fill(1), off: Math.random() * 4 | 0, tech: {}, boon: {}, kills: 0, taken: 0, time: 0 }, emp); }
+function begin(emp, medals = 0, seed = '') { seed = String(seed).trim() || fresh(); return chapter({ seed, ch: 1, vets: Array(Math.min(6, Math.floor(medals / 5))).fill(1), off: hash(seed) % 4, tech: {}, boon: {}, kills: 0, taken: 0, time: 0 }, emp); }
 function close(S) { // chapter won: objectives, rewards, and what the ruler takes along
   const c = S.story, tm = S.teams[0], rank = [2, 3, 3, 0, 5, 6, 4, 4]; Object.assign(c, { tech: { ...tm.tech }, atk: tm.atk, arm: tm.arm, gold: Math.floor(tm.gold * .5), kills: c.kills + tm.kills, taken: c.taken + tm.taken, time: c.time + S.time });
   c.vets = men(S, 0).sort((a, b) => rank[b.k] - rank[a.k]).slice(0, 12).map(u => u.k); const pool = BOONS.filter(b => b.k !== 'fire' || c.tech.mage).filter(b => b.k !== 'bow' || c.tech.bow); if (!c.obj) aims(S);
   for (const o of c.obj) { if (o.k === 'win') o.done = 1; else if (GOALS[o.k].keep && !o.miss) o.done = 1; } const [, two, three] = c.obj, t = c.tech, kinds = [1, 0, ...(t.bow ? [2] : []), ...(t.mage ? [6] : []), ...(t.horse ? [7] : []), ...(t.giant ? [5] : [])], unit = two.done ? c.ch === 1 ? 1 : kinds[c.ch % kinds.length] : -1;
-  c.won = { ch: c.ch, name: c.name || name(c.ch), obj: c.obj.map(o => ({ t: o.t, done: o.done })), gold: 120 + (two.done ? 80 : 0) + (three.done ? 50 : 0), unit, medals: 1 + (three.done ? 1 : 0), gems: 2 }; c.coins = (c.coins || 0) + c.won.gold; if (unit >= 0) c.vets.push(unit); c.offer = []; while (c.offer.length < 3) { const b = pool.splice(Math.random() * pool.length | 0, 1)[0]; c.offer.push(b.k); } return c.offer.map(k => BOONS.find(b => b.k === k));
+  c.won = { ch: c.ch, name: c.name || name(c.ch), obj: c.obj.map(o => ({ t: o.t, done: o.done })), gold: 120 + (two.done ? 80 : 0) + (three.done ? 50 : 0), unit, medals: 1 + (three.done ? 1 : 0), gems: 2 }; c.coins = (c.coins || 0) + c.won.gold; if (unit >= 0) c.vets.push(unit); c.offer = []; const luck = { r: seedOf(c.seed ||= fresh(), c.ch) }; while (c.offer.length < 3) { const b = pool.splice(rng(luck) * pool.length | 0, 1)[0]; c.offer.push(b.k); } return c.offer.map(k => BOONS.find(b => b.k === k));
 }
 function next(S, pick) { const c = S.story, b = BOONS.find(b => b.k === pick); c.ch++; if (b?.p) for (const k in b.p) c.boon[k] = (c.boon[k] || 1) * b.p[k]; if (b?.men) c.vets = [...c.vets, ...b.men]; if (b?.coins) c.coins = (c.coins || 0) + b.coins; c.offer = c.won = null; return chapter(c, S.teams[0].emp); }
-const Story = { GOALS, name, roman, aims, track, progress, BOONS, begin, close, next, pace }; export { Story };
+const Story = { seedOf, first, fresh, GOALS, name, roman, aims, track, progress, BOONS, begin, close, next, pace }; export { Story };

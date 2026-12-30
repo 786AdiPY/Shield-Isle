@@ -1,5 +1,5 @@
 /* Shield Isles: renderer, quantized meshes, characters and weapons */
-const $ = s => document.querySelector(s), { N, T, W, KIND, EMPIRES, COMMANDERS } = War;
+const $ = s => document.querySelector(s), { T, KIND, EMPIRES, COMMANDERS } = War; let { N, W } = War; // tiles a side and steps a side of the land in play, see fit()
 const TEAM = [...EMPIRES.map(e => ({ n: e.who, c: e.c })), { n: 'Locals', c: '#a07f52' }]; // the last one is the free villages
 const BIOME = [ // soft meadow palettes: spring, autumn, golden, highland
   { sky: '#5fa9d8', haze: '#cfe4ea', base: '#93b053', trees: [0, 1, 2, 0, 2], g: ['#9dba58', '#89a84c'], leaf: ['#94b46c', '#edbfae', '#f0d09c', '#7dab84'], flowers: ['#f5b5c2', '#ffffff', '#f5b5c2', '#a694e0'], path: '#cfa06a' },

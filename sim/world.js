@@ -1,8 +1,10 @@
 /* Shield Isles. World Manager: the land, villages, distances, routes and approaches. */
 import { nearest } from './army.js';
 import { capOf, rate } from './state.js';
+import { footing } from './fort.js';
 
-const N = 56, T = 2, W = N * T, DT = 1 / 30, SQUAD = 24, GRASS = 0, WOOD = 1, ROCK = 2, HOUSE = 3, RIVER = 4, BRIDGE = 5, CLIFF = 6, SEA = 7, SAND = 8;
+/* N tiles a side: 84. The first maps had 56, and an old war keeps the size it was saved with. */
+let N = 56, W = 112; const T = 2, DT = 1 / 30, SQUAD = 24, GRASS = 0, WOOD = 1, ROCK = 2, HOUSE = 3, RIVER = 4, BRIDGE = 5, CLIFF = 6, SEA = 7, SAND = 8, WALL = 9; // WALL: ground an outpost is built on. Long routes go round it, the outpost's own floors decide who can stand there (fort.js)
 const LINE = 0, SHIELD = 1, CHARGE = 2, VOLLEY = 3, REACH = 4.6; // REACH: how close counts as being in a village
 /* How hard rivals play. Everyone starts with the same village, coins and troops; this only sets how fast bots act.
    first: seconds before they leave home. peace: before they attack another ruler. home: before they may touch your home.
@@ -27,41 +29,49 @@ const TYPES = [
   { id: 'cross', n: 'Crossroads', d: 'Ridges split the land, gaps decide it', biome: 0, wood: .12, rock: .03, ridge: 1 },
   { id: 'isles', n: 'Shattered Isles', d: 'Every kingdom on its own island. Ships decide it', biome: 0, wood: .07, rock: .012, sea: 1 },
   { id: 'lake', n: 'The Great Lake', d: 'A castle on an island, ports all around it', biome: 1, wood: .1, rock: .02, sea: 1 }];
-const HOMES = [[47, 47], [8, 8], [47, 8], [8, 47]]; // team 0 starts nearest the camera
-const ORBIT = [[27, 12], [17, 18]], NAMES = ['Crownhill', 'Mossford', 'Redleaf', 'Oakrest', 'Saltmere', 'Elmwick', 'Barrowby', 'Thornby', 'Drybrook', 'Ashby', 'Fernhill', 'Longmere'];
-const solid = t => t === ROCK || t === HOUSE || t === CLIFF || t === SEA;
+const HOMES = [[47, 47], [8, 8], [47, 8], [8, 47]], HOMES2 = { land: [[73, 73], [10, 10], [73, 10], [10, 73]], isles: [[73, 73], [10, 10], [73, 10], [10, 73]], lake: [[69, 69], [14, 14], [69, 14], [14, 69]] }; // team 0 starts nearest the camera
+const ORBIT = [[27, 12], [17, 18]], NAMES = ['Crownhill', 'Mossford', 'Redleaf', 'Oakrest', 'Saltmere', 'Elmwick', 'Barrowby', 'Thornby', 'Drybrook', 'Ashby', 'Fernhill', 'Longmere', 'Gullrock', 'Saltwick', 'Windhaven', 'Foamcrest', 'Greyharbour'];
+const solid = t => t === ROCK || t === HOUSE || t === CLIFF || t === SEA || t === WALL;
 function rng(S) { S.r = (S.r + 0x6D2B79F5) | 0; let t = Math.imul(S.r ^ S.r >>> 15, 1 | S.r); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }
 
 /* The coast: how far inside the land a spot is, in steps. Above 0 is dry, below 0 is water. The same curve is used by the rules and by the drawing. */
 const coasts = new Map();
 function coastOf(type, seed) {
-  if (!SEAT[type]) return null; const key = type + seed; let f = coasts.get(key); if (f) return f; const R = { r: seed * 517 + 11 }, p = [0, 1, 2, 3, 4].map(() => rng(R) * 6.28), M = W / 2, wob = (x, y) => 1.3 * Math.sin(x * .19 + p[0]) * Math.sin(y * .17 + p[1]) + .8 * Math.sin(x * .37 + y * .29 + p[2]) + .45 * Math.sin(x * .8 - y * .6 + p[3]);
-  if (type === 'lake') f = (x, y) => { const d = Math.hypot(x - 55, y - 55); return Math.max(d - 30.4, 18.6 - d) + wob(x, y) * .8; };
+  if (!SEAT[type]) return null; const key = type + seed + '.' + N + '.' + gen; let f = coasts.get(key); if (f) return f; const R = { r: seed * 517 + 11 }, p = [0, 1, 2, 3, 4].map(() => rng(R) * 6.28), M = W / 2, wob = (x, y) => 1.3 * Math.sin(x * .19 + p[0]) * Math.sin(y * .17 + p[1]) + .8 * Math.sin(x * .37 + y * .29 + p[2]) + .45 * Math.sin(x * .8 - y * .6 + p[3]);
+  if (N > 56) { const c = spots(type).map(([x, y], i) => [(x + .5) * T, (y + .5) * T, i === 4 ? 18.8 : i < 4 ? gen > 1 && type === 'isles' ? 17.4 : 15 : i < 9 ? gen > 1 && type === 'isles' ? 13.6 : 10.4 : i < 13 ? 9.4 : 9.2]), M = 83, rocks = turned([[41, 23], [58, 8]]).map(([x, y], i) => [(x + .5) * T, (y + .5) * T, i < 4 ? 4.9 : 4.3]);
+    if (type === 'lake') { const s = c.slice(13); f = (x, y) => { const d = Math.hypot(x - M, y - M); let v = Math.max(d - 60, 18.6 - d); for (const [a, b] of s) v = Math.max(v, 8.6 - Math.hypot(x - a, y - b)); return v + wob(x, y) * .75; }; }
+    else { c.push(...rocks); f = (x, y) => { let s = 0; for (const [a, b, r] of c) { const d = r - Math.hypot(x - a, y - b); if (d > -30) s += Math.exp(d * .55); } return Math.log(s + 1e-9) / .55 + wob(x, y) * .75; }; } }
+  else if (type === 'lake') f = (x, y) => { const d = Math.hypot(x - 55, y - 55); return Math.max(d - 30.4, 18.6 - d) + wob(x, y) * .8; };
   else { const c = spots('isles').map(([x, y], i) => [(x + .5) * T, (y + .5) * T, i === 4 ? 18.8 : i < 4 ? 14.2 : i < 9 ? 8.8 : 9.2]); f = (x, y) => { let s = 0; for (const [a, b, r] of c) { const d = r - Math.hypot(x - a, y - b); if (d > -30) s += Math.exp(d * .55); } return Math.log(s + 1e-9) / .55 + wob(x, y) * .75; }; }
   if (coasts.size > 8) coasts.clear(); coasts.set(key, f); return f;
 }
 const coast = (x, y) => { const f = coastOf(now, nowSeed); return f ? f(x, y) : 99; };
 /* Land: a quarter is drawn and turned four times, so every start is equal */
-const SEAT = { isles: [[30, 7], [17, 8]], lake: [[27, 7], [17, 10]] }; // where the ring of villages stands on maps with a sea
-let now = 'dry', nowSeed = 0; // the land in play. Hills and coast follow it.
-function use(S) { if (S.type !== now || S.seed !== nowSeed) { now = S.type; nowSeed = S.seed; HL.length = 0; } }
-function spots(type = now) { const o = HOMES.map(([x, y]) => [x, y]); o.push([27, 27]); for (let [x, y] of SEAT[type] || ORBIT) for (let k = 0; k < 4; k++) { o.push([x, y]); [x, y] = [N - 1 - y, x]; } return o; }
-function land(type, seed) {
+const SEAT = { isles: [[30, 7], [17, 8]], lake: [[27, 7], [17, 10]] }, SEAT2 = { land: [[33, 10], [21, 30]], isles: [[42, 9], [20, 9], [24, 26]], lake: [[41, 7], [23, 11], [41, 23]] }; // where the ring of villages stands. On land every village is at least 22 tiles from the next.
+let now = 'dry', nowSeed = 0, gen = 1; /* gen 2: lands drawn with room for outposts, rivers further from villages and wider islands. Older wars keep the land they began on. */ // the land in play. Hills and coast follow it.
+const sizeOf = () => 84, turned = l => l.flatMap(([x, y]) => [0, 1, 2, 3].map(() => { const o = [x, y]; [x, y] = [N - 1 - y, x]; return o; }));
+function use(S) { const n = S.map ? Math.round(Math.sqrt(S.map.length)) : sizeOf(S.type), g = S.map ? S.gen || 1 : 2; if (S.type !== now || S.seed !== nowSeed || n !== N || g !== gen) { gen = g; now = S.type; nowSeed = S.seed; N = n; W = n * T; HL.length = 0; } }
+function spots(type = now) { return N > 56 ? [...(HOMES2[type] || HOMES2.land).map(p => [...p]), [41, 41], ...turned(SEAT2[type] || SEAT2.land)] : [...HOMES.map(p => [...p]), [27, 27], ...turned(SEAT[type] || ORBIT)]; }
+function land(type, seed) { // drawn at its own size, whatever war is being played right now
+  const was = [N, W, gen]; N = sizeOf(type); W = N * T; gen = 2; HL.length = 0; try { return draw(type, seed); } finally { [N, W, gen] = was; HL.length = 0; }
+}
+function draw(type, seed) {
   const ty = TYPES.find(t => t.id === type) || TYPES[0];
   for (let k = 0; k < 80; k++) {
     const R = { r: seed * 7919 + k }, r = () => rng(R), m = new Array(N * N).fill(GRASS), h = N / 2, put = (x, y, v) => { for (let i = 0; i < 4; i++) { m[y * N + x] = v; [x, y] = [N - 1 - y, x]; } };
     const blob = (v, share) => { let left = Math.round(share * h * h); while (left > 0) { let x = r() * h | 0, y = r() * h | 0; for (let n = 3 + r() * 6 | 0; n-- && left > 0; left--) { if (x >= 0 && y >= 0 && x < h && y < h) put(x, y, v); r() < .5 ? x += r() < .5 ? 1 : -1 : y += r() < .5 ? 1 : -1; } } };
     blob(WOOD, ty.wood); blob(ROCK, ty.rock);
-    const dry = coastOf(type, seed); if (ty.ridge) for (let y = 0; y < 27; y++) { const gap = y > 5 && y < 13; if (!gap) { put(20, y, ROCK); if (r() < .7) put(19, y, ROCK); } else if (r() < .4) put(20, y, WOOD); }
-    if (!dry) { const x = 15 + r() * 6, y = 3 + r() * 7, q = 1.7 + r() * .8; for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) if (Math.hypot(a, b) < q && x + a >= 0 && y + b >= 0) put(x + a | 0, y + b | 0, ROCK); } // one real mountain in every quarter
+    const dry = coastOf(type, seed); if (ty.ridge) { const e = N / 56, c = Math.round(20 * e) - (N > 56 ? 3 : 0); for (let y = 0; y < h - 1; y++) { const gap = y > 5 * e && y < 13 * e || N > 56 && y > 27 && y < 34; if (!gap) { put(c, y, ROCK); if (r() < .7) put(c - 1, y, ROCK); } else if (r() < .4) put(c, y, WOOD); } }
+    if (!dry) for (let n = N > 56 ? 3 : 1; n--;) { const x = N > 56 ? [22, 34, 12][n] + r() * 6 : 15 + r() * 6, y = N > 56 ? [3, 21, 18][n] + r() * 6 : 3 + r() * 7, q = 1.7 + r() * .8; for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) if (Math.hypot(a, b) < q && x + a >= 0 && y + b >= 0) put(x + a | 0, y + b | 0, ROCK); } // real mountains in every quarter
     const sp = spots(type); sp.forEach(([cx, cy], i) => { const c = i < 4 ? 4 : 3; for (let y = cy - c; y <= cy + c; y++) for (let x = cx - c; x <= cx + c; x++) if (x >= 0 && y >= 0 && x < N && y < N && Math.hypot(x - cx, y - cy) < c + .5) m[y * N + x] = GRASS; });
     if (dry) for (let i = 0; i < N * N; i++) { const c = dry((i % N + .5) * T, ((i / N | 0) + .5) * T); if (c < .3) m[i] = SEA; else if (c < 2.8) m[i] = SAND; }
     hills(type).forEach(H => { for (let i = 0; i < N * N; i++) { const x = (i % N + .5) * T - H.x, y = ((i / N | 0) + .5) * T - H.y, d = Math.hypot(x, y); if (d > 18 || m[i] === SEA || m[i] === SAND && d > HILL.foot + 1) continue; m[i] = d > HILL.r + .4 && d < HILL.R && !H.ramps.some(a => Math.cos(a) * x + Math.sin(a) * y > 0 && Math.abs(Math.cos(a) * y - Math.sin(a) * x) < 2.6) ? CLIFF : GRASS; } });
+    if (!dry) sp.forEach(([cx, cy], i) => { if (!HILLS[i]) for (let y = cy - 6; y <= cy + 6; y++) for (let x = cx - 6; x <= cx + 6; x++) if (x >= 0 && y >= 0 && x < N && y < N && Math.abs(x - cx) + Math.abs(y - cy) < 11) m[y * N + x] = GRASS; }); // room for walls
     sp.forEach(([cx, cy], i) => { m[cy * N + cx] = HOUSE; for (const [a, b] of huts(i)) m[(cy + b) * N + cx + a] = HOUSE; });
     const wet = rivers(type, seed); for (const p of wet) for (const [x, y] of p) { const c = x / T | 0, d = y / T | 0; for (let b = d - 1; b <= d + 1; b++) for (let a = c - 1; a <= c + 1; a++) if (a >= 0 && b >= 0 && a < N && b < N && m[b * N + a] !== HOUSE && Math.hypot((a + .5) * T - x, (b + .5) * T - y) < 1.35) m[b * N + a] = RIVER; }
     for (const { x, y, a, l } of bridges(type, seed)) for (let i = -l / 2; i <= l / 2; i += .5) for (const j of [-.6, .6]) { const n = tileOf(x + Math.cos(a) * i - Math.sin(a) * j, y + Math.sin(a) * i + Math.cos(a) * j); if (m[n] !== HOUSE) m[n] = m[n] === RIVER || m[n] === BRIDGE ? BRIDGE : GRASS; }
     if (dry) { const ok = (a, b) => flood(m, (sp[a][1] + 1) * N + sp[a][0])[(sp[b][1] + 1) * N + sp[b][0]] < 9999; if (type === 'lake' ? [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12].every(i => ok(0, i)) : [[0, 11], [1, 9], [2, 10], [3, 12]].every(([a, b]) => ok(a, b))) return m; continue; }
-    const f = flood(m, 31 * N + 27); if (sp.every(([x, y]) => f[(y + 1) * N + x] < 9999) && m.filter((t, i) => !solid(t) && f[i] === 9999).length < 60) return m;
+    const mid = N / 2 - 1, f = flood(m, (mid + 4) * N + mid); if (sp.every(([x, y]) => f[(y + 1) * N + x] < 9999) && m.filter((t, i) => !solid(t) && f[i] === 9999).length < 60 * N * N / 3136) return m;
   }
 }
 /* Mountain villages stand on a rock plateau. The only way up is a ramp. */
@@ -73,12 +83,12 @@ function height(x, y) { // how high the ground is at a spot
 /* Rivers run from edge to edge and bend round every village. Shallow enough to wade, slowly. Bridges carry the roads. */
 let wetKey = '', wetL = [], brL = [];
 function water(type, seed) {
-  const key = type + seed; if (key === wetKey) return; wetKey = key; const R = { r: seed * 1301 + 77 }, r = () => rng(R), sp = spots(type), cost = new Float32Array(N * N), n1 = r() * 6, n2 = r() * 6, n3 = r() * 6; if (SEAT[type]) { wetL = []; brL = []; return; }
-  for (let i = 0; i < N * N; i++) { const x = i % N, y = i / N | 0; let c = 1 + 2.2 * (1 + Math.sin(x * .42 + n1) * Math.cos(y * .37 + n2)) + 1.4 * (1 + Math.sin((x + y) * .27 + n3)) + r() * 1.5; sp.forEach(([a, b], i) => { const d = Math.hypot(a - x, b - y), q = HILLS[i] ? 9 : 4.6; if (d < q) c += (q + .2 - d) * 30; }); const e = Math.min(x, y, N - 1 - x, N - 1 - y); if (e < 7) c += (7 - e) * 2.2; cost[i] = c; }
-  const run = (from, to) => { const d = new Float32Array(N * N).fill(1e9), back = new Int32Array(N * N).fill(-1), done = new Uint8Array(N * N); d[from] = 0; for (;;) { let c = -1, b = 1e9; for (let i = 0; i < N * N; i++) if (!done[i] && d[i] < b) { b = d[i]; c = i; } if (c < 0 || to(c)) { const p = []; while (c >= 0) { p.unshift(c); c = back[c]; } return p; } done[c] = 1; const x = c % N, y = c / N | 0; for (let q = -1; q <= 1; q++) for (let p = -1; p <= 1; p++) { const u = x + p, v = y + q, n = v * N + u; if (u < 0 || v < 0 || u >= N || v >= N) continue; const e = d[c] + cost[n] * (p && q ? 1.42 : 1); if (e < d[n]) { d[n] = e; back[n] = c; } } } };
+  const key = type + seed + '.' + N + '.' + gen; if (key === wetKey) return; wetKey = key; const R = { r: seed * 1301 + 77 }, r = () => rng(R), sp = spots(type), cost = new Float32Array(N * N), n1 = r() * 6, n2 = r() * 6, n3 = r() * 6; if (SEAT[type]) { wetL = []; brL = []; return; }
+  for (let i = 0; i < N * N; i++) { const x = i % N, y = i / N | 0; let c = 1 + 2.2 * (1 + Math.sin(x * .42 + n1) * Math.cos(y * .37 + n2)) + 1.4 * (1 + Math.sin((x + y) * .27 + n3)) + r() * 1.5; sp.forEach(([a, b], i) => { const d = Math.hypot(a - x, b - y), q = HILLS[i] ? 9 : gen > 1 ? 7.6 : 4.6; if (d < q) c += (q + .2 - d) * 30; }); const e = Math.min(x, y, N - 1 - x, N - 1 - y); if (e < 7) c += (7 - e) * 2.2; cost[i] = c; }
+  const run = (from, to) => { const d = new Float32Array(N * N).fill(1e9), back = new Int32Array(N * N).fill(-1), done = new Uint8Array(N * N); const Q = [[0, from]], put = q => { let i = Q.length; Q.push(q); while (i) { const p = i - 1 >> 1; if (Q[p][0] <= q[0]) break; Q[i] = Q[p]; i = p; } Q[i] = q; }, pop = () => { const t = Q[0], q = Q.pop(); if (Q.length) { let i = 0; for (;;) { let k = i * 2 + 1; if (k >= Q.length) break; if (k + 1 < Q.length && Q[k + 1][0] < Q[k][0]) k++; if (Q[k][0] >= q[0]) break; Q[i] = Q[k]; i = k; } Q[i] = q; } return t; }; d[from] = 0; for (;;) { let c = -1; while (Q.length) { const q = pop()[1]; if (!done[q]) { c = q; break; } } if (c < 0 || to(c)) { const p = []; while (c >= 0) { p.unshift(c); c = back[c]; } return p; } done[c] = 1; const x = c % N, y = c / N | 0; for (let q = -1; q <= 1; q++) for (let p = -1; p <= 1; p++) { const u = x + p, v = y + q, n = v * N + u; if (u < 0 || v < 0 || u >= N || v >= N) continue; const e = d[c] + cost[n] * (p && q ? 1.42 : 1); if (e < d[n]) { d[n] = e; back[n] = c; put([d[n], n]); } } } };
   const smooth = (p, out) => { let l = p.map(i => [(i % N + .5) * T, ((i / N | 0) + .5) * T]); const a = l[0], z = l[l.length - 1], push = ([x, y]) => [x < 2 ? -9 : x > W - 2 ? W + 9 : x, y < 2 ? -9 : y > W - 2 ? W + 9 : y]; l.unshift(push(a)); if (out) l.push(push(z)); for (let k = 0; k < 3; k++) { const o = [l[0]]; for (let i = 0; i < l.length - 1; i++) { const [x, y] = l[i], [u, v] = l[i + 1]; o.push([x * .75 + u * .25, y * .75 + v * .25], [x * .25 + u * .75, y * .25 + v * .75]); } o.push(l[l.length - 1]); l = o; } const o = [l[0]]; for (const q of l) if (Math.hypot(q[0] - o[o.length - 1][0], q[1] - o[o.length - 1][1]) > .8) o.push(q); if (o[o.length - 1] !== l[l.length - 1]) o.push(l[l.length - 1]); return o; };
-  const at = 16 + r() * 5 | 0, flip = r() < .5, up = r() < .5; const start = flip ? (up ? at : N - 1 - at) * N : (up ? at : N - 1 - at), main = run(start, c => flip ? c % N === N - 1 : c >= N * N - N); wetL = [smooth(main, true)];
-  const s2 = flip ? (r() < .5 ? at + 17 : N - at - 17) : (r() < .5 ? at + 17 : N - at - 17) * N, set = new Set(main); if (!set.has(s2)) wetL.push(smooth(run(s2, c => set.has(c)), false)); // a stream that joins it
+  const e = N / 56, at = (16 + r() * 5) * e | 0, far = Math.round(17 * e), flip = r() < .5, up = r() < .5; const start = flip ? (up ? at : N - 1 - at) * N : (up ? at : N - 1 - at), main = run(start, c => flip ? c % N === N - 1 : c >= N * N - N); wetL = [smooth(main, true)];
+  const s2 = flip ? (r() < .5 ? at + far : N - at - far) : (r() < .5 ? at + far : N - at - far) * N, set = new Set(main); if (!set.has(s2)) wetL.push(smooth(run(s2, c => set.has(c)), false)); // a stream that joins it
   // Bridges where the straight way between neighbours meets the water
   brL = []; const V = sp.map(([x, y]) => [(x + .5) * T, (y + .5) * T]); V.forEach((v, i) => V.map((w, j) => [Math.hypot(w[0] - v[0], w[1] - v[1]), j]).filter(([, j]) => j !== i).sort((a, b) => a[0] - b[0]).slice(0, 4).forEach(([, j]) => { const w = V[j]; for (const p of wetL) for (let k = 2; k < p.length - 2; k++) { const [x, y] = p[k], t = ((x - v[0]) * (w[0] - v[0]) + (y - v[1]) * (w[1] - v[1])) / ((w[0] - v[0]) ** 2 + (w[1] - v[1]) ** 2); if (t < .1 || t > .9 || x < 3 || y < 3 || x > W - 3 || y > W - 3 || Math.hypot(v[0] + (w[0] - v[0]) * t - x, v[1] + (w[1] - v[1]) * t - y) > 1.1) continue; if (V.some(q => Math.hypot(q[0] - x, q[1] - y) < 7) || brL.some(b => Math.hypot(b.x - x, b.y - y) < 9)) break; brL.push({ x, y, a: Math.atan2(p[k + 2][1] - p[k - 2][1], p[k + 2][0] - p[k - 2][0]) + Math.PI / 2, l: 5.4 }); break; } }));
 }
@@ -104,7 +114,7 @@ function steer(m, x, y, gx, gy) {
   }
   const l = Math.hypot(gx - x, gy - y) || 1; return [(gx - x) / l, (gy - y) / l];
 }
-function trail(m, x, y, gx, gy) { const p = []; for (let i = 0; i < 400; i++) { const d = steer(m, x, y, gx, gy); x += d[0]; y += d[1]; const n = tileOf(x, y); if (p[p.length - 1] !== n) p.push(n); if (Math.hypot(gx - x, gy - y) < 1.2) break; } return p; }
+function trail(m, x, y, gx, gy, max = 900) { const p = []; for (let i = 0; i < max; i++) { const d = steer(m, x, y, gx, gy); x += d[0]; y += d[1]; const n = tileOf(x, y); if (p[p.length - 1] !== n) p.push(n); if (Math.hypot(gx - x, gy - y) < 1.2) break; } return p; }
 function clearPath(m, x, y, gx, gy) { const n = Math.ceil(Math.hypot(gx - x, gy - y) / .7); for (let i = 1; i <= n; i++) if (solid(m[tileOf(x + (gx - x) * i / n, y + (gy - y) * i / n)])) return false; return true; }
 
 /* ---------- Water ---------- */
@@ -129,13 +139,13 @@ function beach(m, x, y, far = 5) { const cx = x / T | 0, cy = y / T | 0, k = Mat
 // The four sides a settlement can be attacked from, with a route that keeps clear of its guards
 const SIDES = [[-1, 0], [0, -1], [0, 1], [1, 0]];
 function plan(S, i) {
-  const v = S.vil[i], me = capOf(S, 0); if (!me) return []; const m = S.map.slice(), from = tileOf(me.x, me.y), near = (n, r) => Math.hypot((n % N + .5) * T - v.x, ((n / N | 0) + .5) * T - v.y) < r;
-  const up = hillsAt()[i], keep = up ? 14.5 : 9; if (!near(from, keep)) for (let n = 0; n < N * N; n++) if (near(n, keep)) m[n] = HOUSE; for (const o of S.vil) if (o !== v && S.teams[o.o].side !== S.teams[0].side) for (let n = 0; n < N * N; n++) if (!solid(m[n]) && Math.hypot((n % N + .5) * T - o.x, ((n / N | 0) + .5) * T - o.y) < 9.5) m[n] = RIVER; /* keep clear of other people's villages */ const d = flood(m, from);
+  const v = S.vil[i], me = capOf(S, 0); if (!me) return []; const m = S.map.slice(), from = tileOf(...footing(S, me)), near = (n, r) => Math.hypot((n % N + .5) * T - v.x, ((n / N | 0) + .5) * T - v.y) < r;
+  const up = hillsAt()[i], keep = up ? 14.5 : v.fo ? 12.4 : 9; if (!near(from, keep)) for (let n = 0; n < N * N; n++) if (near(n, keep)) m[n] = HOUSE; for (const o of S.vil) if (o !== v && S.teams[o.o].side !== S.teams[0].side) for (let n = 0; n < N * N; n++) if (!solid(m[n]) && Math.hypot((n % N + .5) * T - o.x, ((n / N | 0) + .5) * T - o.y) < (o.fo ? 13 : 9.5)) m[n] = RIVER; /* keep clear of other people's villages */ const d = flood(m, from);
   return SIDES.map(([a, b], side) => {
-    let goal = -1, gd = 1e9; const out = up ? 17.5 : 11; if (up && !up.some(q => Math.abs(Math.cos(q) - a) + Math.abs(Math.sin(q) - b) < .1)) return { side, ok: false, cliff: 1 }; for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) { const px = v.x + a * out + x * T, py = v.y + b * out + y * T; if (px < 0 || py < 0 || px >= W || py >= W) continue; const n = tileOf(px, py), far = Math.hypot(x, y); if (d[n] < 9999 && far < gd) { gd = far; goal = n; } }
+    let goal = -1, gd = 1e9; const out = up ? 17.5 : v.fo ? 14 : 11; if (up && !up.some(q => Math.abs(Math.cos(q) - a) + Math.abs(Math.sin(q) - b) < .1)) return { side, ok: false, cliff: 1 }; for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) { const px = v.x + a * out + x * T, py = v.y + b * out + y * T; if (px < 0 || py < 0 || px >= W || py >= W) continue; const n = tileOf(px, py), far = Math.hypot(x, y); if (d[n] < 9999 && far < gd) { gd = far; goal = n; } }
     if (goal < 0) return { side, ok: false }; const path = [goal]; let c = goal; while (c !== from) { const x = c % N, y = c / N | 0; let b = c; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const u = x + dx, w = y + dy, n = w * N + u; if (u < 0 || w < 0 || u >= N || w >= N || d[n] >= d[b] || dx && dy && (d[y * N + u] === 9999 || d[w * N + x] === 9999)) continue; b = n; } if (b === c) break; c = b; path.unshift(c); }
     let wood = 0, all = 0; for (let k = 2; k < 9; k++) for (let j = -2; j <= 2; j++) { const px = v.x + a * k * T * .7 + b * j * T, py = v.y + b * k * T * .7 + a * j * T; if (px > 0 && py > 0 && px < W && py < W) { all++; if (S.map[tileOf(px, py)] === WOOD) wood++; } }
     return { side, ok: true, path, tiles: path.length - 1, forest: wood / all > .28 };
   });
 }
-export { SEA, SAND, use, coast, coastOf, island, seaMap, hasSea, berth, beach, hillsAt, N, T, W, DT, SQUAD, GRASS, WOOD, ROCK, HOUSE, CLIFF, HILL, HILLS, hills, height, RIVER, BRIDGE, rivers, bridges, LINE, SHIELD, CHARGE, VOLLEY, REACH, PEACE, BOT, KIND, TYPES, HOMES, ORBIT, NAMES, solid, rng, spots, land, huts, flood, field, tileOf, steer, trail, clearPath, SIDES, plan };
+export { WALL, sizeOf, SEA, SAND, use, coast, coastOf, island, seaMap, hasSea, berth, beach, hillsAt, N, T, W, DT, SQUAD, GRASS, WOOD, ROCK, HOUSE, CLIFF, HILL, HILLS, hills, height, RIVER, BRIDGE, rivers, bridges, LINE, SHIELD, CHARGE, VOLLEY, REACH, PEACE, BOT, KIND, TYPES, HOMES, ORBIT, NAMES, solid, rng, spots, land, huts, flood, field, tileOf, steer, trail, clearPath, SIDES, plan };
