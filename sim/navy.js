@@ -5,12 +5,12 @@ import { sky } from './sky.js';
 import { hurt, turn, FIELD, cheer } from './battle.js';
 import { pitch, onward } from './army.js';
 import { head, footing } from './fort.js';
-import { SEAREACH, going, spawn, foe, squad, at, room, capOf, lead, LEVELS, has, bot, owns } from './state.js';
+import { SEAREACH, going, spawn, foe, squad, at, room, capOf, lead, LEVELS, aRank, has, bot, owns } from './state.js';
 
 /* ram: how hard the bow hits. bolts: arrows in a volley. pots: fire pots it can throw. need: village level for the port that builds it. */
 const SHIP = [
-  { id: 'transport', n: 'Transport', cost: 45, hp: 180, cap: 14, sp: 5.6, turn: 1.25, len: 2.7, wide: 1.05, crew: 10, ram: .5, bolts: 0, time: 7, need: 1, tech: 'ship', d: 'Room for 14 soldiers. Archers aboard shoot from the deck.' },
-  { id: 'warship', n: 'Warship', cost: 80, hp: 280, cap: 4, sp: 7, turn: 1.55, len: 3, wide: .85, crew: 18, ram: 1.5, bolts: 6, time: 10, need: 2, tech: 'ship', d: 'Bronze ram and a deck full of archers. Hit them from the side.' },
+  { id: 'transport', n: 'Transport', cost: 45, hp: 180, cap: 14, sp: 5.6, turn: 1.25, len: 2.7, wide: 1.05, crew: 10, ram: .5, bolts: 0, time: 7, need: 0, tech: 'ship', d: 'Room for 14 soldiers. Archers aboard shoot from the deck.' },
+  { id: 'warship', n: 'Warship', cost: 80, hp: 280, cap: 4, sp: 7, turn: 1.55, len: 3, wide: .85, crew: 18, ram: 1.5, bolts: 6, time: 10, need: 1, tech: 'ship', d: 'Bronze ram and a deck full of archers. Hit them from the side.' },
   { id: 'bombard', n: 'Bombard ship', cost: 110, hp: 200, cap: 2, sp: 4.9, turn: 1, len: 2.9, wide: 1.05, crew: 12, ram: .4, bolts: 0, pots: 1, time: 13, need: 2, tech: 'pots', d: 'Throws burning pots at ships, ports and walls from far away.' },
   { id: 'flagship', n: 'Flagship', cost: 130, hp: 500, cap: 12, sp: 6.6, turn: 1.3, len: 3.7, wide: 1.1, crew: 26, ram: 1.9, bolts: 9, time: 14, need: 3, max: 1, tech: 'flag', d: 'The leader\'s own ship. Ships near it sail 10% faster and hit 15% harder.' }];
 /* Fighting men each ship sends ashore with its leader. They come out of the crew and go back to it. */
@@ -30,7 +30,7 @@ const shipPrice = (S, t, k) => Math.round(SHIP[k].cost * perk(S.teams[t], 'ship'
 function sea(S, t, c) { // returns '' or the reason it can't happen, like every other order
   const tm = S.teams[t], v = c.v == null ? null : S.vil[c.v], me = capOf(S, t);
   if (c.c === 'ship') {
-    const K = SHIP[c.k]; if (!v || v.o !== t || !port(v)) return 'Build a port here first'; if (!tm.tech[K.tech] && !tm.all) return `Research ${K.tech === 'ship' ? 'Shipwrights' : K.tech === 'flag' ? 'Admiralty' : 'Fire pots'} first`; if (v.l < K.need && !tm.all) return `Needs a ${LEVELS[K.need].toLowerCase()} here`;
+    const K = SHIP[c.k]; if (!v || v.o !== t || !port(v)) return 'Build a port here first'; if (!tm.tech[K.tech] && !tm.all) return `Research ${K.tech === 'ship' ? 'Shipwrights' : K.tech === 'flag' ? 'Admiralty' : 'Fire pots'} first`; if (v.l < K.need && !tm.all) return `Needs ${aRank(K.need)} here`;
     if (v.alarm > 0) return 'Not while enemies are here'; if (K.max && fleet(S, t).filter(s => s.k === c.k).length + S.vil.filter(w => w.o === t && w.sq?.includes(c.k)).length >= K.max) return 'One flagship is all a leader can sail'; if (fleet(S, t).length + building(S, t) >= (tm.human ? FLEET : 7)) return `${FLEET} ships is the most you can keep`;
     const cost = shipPrice(S, t, c.k); if (!tm.all && tm.gold < cost) return 'Not enough coins'; if (!tm.all) tm.gold -= cost; (v.sq ||= []).push(c.k); v.sp ||= 0; return '';
   }
@@ -199,7 +199,7 @@ function trek(S, me, I, order) { // one step of the way
   const far = hasSea(S.map) && (waterAt(S, g.x, g.y) || island(S.map, me.x, me.y) !== island(S.map, g.x, g.y));
   if (!far && m.v >= 0) { const v = m.v < 100 ? S.vil[m.v] : S.camps.find(c => c.i === m.v); if (v && foe(S, v.o, 0)) { const no = storm(S, 0, v, order); return no ? stop('arrived') : still; } }
   if (far && fleet(S, 0).some(s => idle(s) && Math.hypot(s.x - me.x, s.y - me.y) < 13)) { m.path = null; m.b = null; if (!(m.ask > S.time)) { m.ask = S.time + 2; if ((m.tries = (m.tries || 0) + 1) > 4) return stop('arrived'); return { ...still, cmds: [...(I.cmds || []), { c: 'board' }] }; } return still; }
-  if (!m.path) { const to = far ? shipFor(S, 0, me) : [g.x, g.y]; if (!to) return stop('arrived'); const q = S.map.slice(); for (const v of S.vil) if (foe(S, v.o, 0)) for (let n = 0; n < N * N; n++) if (!solid(q[n]) && Math.hypot((n % N + .5) * T - v.x, ((n / N | 0) + .5) * T - v.y) < (v.hill ? 17 : v.fo ? 13.5 : 10)) q[n] = 4; /* keep clear of other people's guards */ m.path = trail(q, ...footing(S, me), ...to, 900); m.i = 0; m.end = to; m.show = m.path; m.mx = me.x; m.my = me.y; m.mt = S.time + 5; if (!m.path.length) return stop('arrived'); }
+  if (!m.path) { const to = far ? shipFor(S, 0, me) : [g.x, g.y]; if (!to) return stop('arrived'); const q = S.map.slice(); for (const v of S.vil) if (foe(S, v.o, 0)) for (let n = 0; n < N * N; n++) if (!solid(q[n]) && Math.hypot((n % N + .5) * T - v.x, ((n / N | 0) + .5) * T - v.y) < (v.hill && !v.fo ? 17 : v.fo ? v.fe + 4.2 : 10)) q[n] = 4; /* keep clear of other people's guards */ m.path = trail(q, ...footing(S, me), ...to, 900); m.i = 0; m.end = to; m.show = m.path; m.mx = me.x; m.my = me.y; m.mt = S.time + 5; if (!m.path.length) return stop('arrived'); }
   while (m.i < m.path.length - 1 && Math.hypot((m.path[m.i] % N + .5) * T - me.x, ((m.path[m.i] / N | 0) + .5) * T - me.y) < 1.5) m.i++;
   if (S.time > m.mt) { if (Math.hypot(me.x - m.mx, me.y - m.my) < 1) { m.path = null; if (++m.wait > 4) return stop('arrived'); return still; } m.mx = me.x; m.my = me.y; m.mt = S.time + 5; }
   const g2 = onward(S, me, m), last = m.i === m.path.length - 1, n = m.path[m.i], x = g2 ? g2[0] : (last ? m.end[0] : (n % N + .5) * T) - me.x, y = g2 ? g2[1] : (last ? m.end[1] : ((n / N | 0) + .5) * T) - me.y, l = g2 ? 1 : Math.hypot(x, y) || 1; let back = 0, all = 0; for (const u of S.units) if (!u.t && u.g < 0 && u.k !== 3 && !u.sea) { all++; if (Math.hypot(u.x - me.x, u.y - me.y) > 9) back++; }

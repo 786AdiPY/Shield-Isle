@@ -1,0 +1,29 @@
+{
+  "id": "./",
+  "name": "Shield Isles",
+  "short_name": "Shield Isles",
+  "description": "Lead a medieval army from behind your leader's shoulder. Storm castles, win duels, build a kingdom.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#24190f",
+  "theme_color": "#24190f",
+  "lang": "en",
+  "categories": ["games", "strategy", "action"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/mask-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/mask-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "icons/shot-tall.jpg", "sizes": "780x1688", "type": "image/jpeg", "form_factor": "narrow", "label": "Trial by combat" },
+    { "src": "icons/shot-wide.jpg", "sizes": "1280x720", "type": "image/jpeg", "form_factor": "wide", "label": "Inside the citadel" }
+  ],
+  "shortcuts": [
+    { "name": "Continue story", "url": "./index.html?go=story" },
+    { "name": "Quick battle", "url": "./index.html?go=battle" }
+  ]
+}

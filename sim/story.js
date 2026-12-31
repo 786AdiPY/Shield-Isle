@@ -37,7 +37,7 @@ const name = ch => TITLES[ch - 1] || `${ONE[ch % 6]} ${TWO[ch % 5]}`;
 /* Objectives. now() gives progress towards n. keep: must still be true at the end. */
 const GOALS = {
   hold: { n: ch => Math.min(7, 3 + Math.floor(ch / 2)), t: n => `Hold ${n} villages at once`, now: S => owns(S, 0).length },
-  grow: { n: ch => ch < 6 ? 3 : 4, t: n => `Grow a village into a ${LEVELS[n].toLowerCase()}`, now: S => Math.max(0, ...owns(S, 0).map(v => v.l)) },
+  grow: { n: ch => ch < 6 ? 2 : 3, t: n => `Grow a village into a ${LEVELS[n].toLowerCase()}`, now: S => Math.max(0, ...owns(S, 0).map(v => v.l)) },
   hill: { n: () => 1, t: () => 'Take a mountain village', now: S => owns(S, 0).filter(v => v.hill).length },
   build: { n: () => 3, t: n => `Build ${n} features in your castles`, now: S => S.st.built },
   port: { n: () => 1, t: () => 'Build a port and launch a ship', now: S => Math.min(1, S.st.launched || 0) },
@@ -68,14 +68,14 @@ const placeOf = (ch, off = 0) => ch % 3 === 2 ? ch % 2 ? 'isles' : 'lake' : ['cr
 function chapter(c, emp) {
   c.seed ||= fresh(); const ch = c.ch, type = placeOf(ch, c.off), rivals = ch < 3 ? 1 : ch < 6 ? 2 : 3;
   const S = create({ emp, cmd: emp * 2, type, rivals, diff: 1, heirs: ch > 4, tough: ch > 9 ? 2 : ch > 4 ? 1 : 0, seed: seedOf(c.seed, ch) }), tm = S.teams[0]; S.story = c; S.bot = pace(ch);
-  Object.assign(tm, { tech: { ...c.tech }, atk: c.atk || 0, arm: c.arm || 0, boon: { ...c.boon }, gold: Math.max(70, Math.min(260, c.gold || 0)) + (c.coins || 0) }); c.coins = 0;
+  Object.assign(tm, { tech: { ...c.tech }, ren: c.ren || 0, atk: c.atk || 0, arm: c.arm || 0, boon: { ...c.boon }, gold: Math.max(70, Math.min(260, c.gold || 0)) + (c.coins || 0) }); c.coins = 0;
   const v = S.vil[0]; (c.vets || []).forEach((k, i) => spawn(S, 0, k, v.x + Math.cos(i * 1.3) * 3, v.y + Math.sin(i * 1.3) * 3));
   const names = S.teams.slice(1).filter(t => !t.wild).map(t => COMMANDERS[t.cmd].n), list = names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0];
   c.title = `Chapter ${ch}`; c.text = (ch === 1 ? START[emp] + ' ' : `Your banner reaches ${PLACE[type]}. `) + LINES[(ch * 7 + (c.off || 0)) % LINES.length](list); c.goal = `Defeat ${list}`; c.name = name(ch); aims(S); return S;
 }
 function begin(emp, medals = 0, seed = '') { seed = String(seed).trim() || fresh(); return chapter({ seed, ch: 1, vets: Array(Math.min(6, Math.floor(medals / 5))).fill(1), off: hash(seed) % 4, tech: {}, boon: {}, kills: 0, taken: 0, time: 0 }, emp); }
 function close(S) { // chapter won: objectives, rewards, and what the ruler takes along
-  const c = S.story, tm = S.teams[0], rank = [2, 3, 3, 0, 5, 6, 4, 4]; Object.assign(c, { tech: { ...tm.tech }, atk: tm.atk, arm: tm.arm, gold: Math.floor(tm.gold * .5), kills: c.kills + tm.kills, taken: c.taken + tm.taken, time: c.time + S.time });
+  const c = S.story, tm = S.teams[0], rank = [2, 3, 3, 0, 5, 6, 4, 4]; Object.assign(c, { tech: { ...tm.tech }, ren: Math.floor((tm.ren || 0) * .5), atk: tm.atk, arm: tm.arm, gold: Math.floor(tm.gold * .5), kills: c.kills + tm.kills, taken: c.taken + tm.taken, time: c.time + S.time });
   c.vets = men(S, 0).sort((a, b) => rank[b.k] - rank[a.k]).slice(0, 12).map(u => u.k); const pool = BOONS.filter(b => b.k !== 'fire' || c.tech.mage).filter(b => b.k !== 'bow' || c.tech.bow); if (!c.obj) aims(S);
   for (const o of c.obj) { if (o.k === 'win') o.done = 1; else if (GOALS[o.k].keep && !o.miss) o.done = 1; } const [, two, three] = c.obj, t = c.tech, kinds = [1, 0, ...(t.bow ? [2] : []), ...(t.mage ? [6] : []), ...(t.horse ? [7] : []), ...(t.giant ? [5] : [])], unit = two.done ? c.ch === 1 ? 1 : kinds[c.ch % kinds.length] : -1;
   c.won = { ch: c.ch, name: c.name || name(c.ch), obj: c.obj.map(o => ({ t: o.t, done: o.done })), gold: 120 + (two.done ? 80 : 0) + (three.done ? 50 : 0), unit, medals: 1 + (three.done ? 1 : 0), gems: 2 }; c.coins = (c.coins || 0) + c.won.gold; if (unit >= 0) c.vets.push(unit); c.offer = []; const luck = { r: seedOf(c.seed ||= fresh(), c.ch) }; while (c.offer.length < 3) { const b = pool.splice(rng(luck) * pool.length | 0, 1)[0]; c.offer.push(b.k); } return c.offer.map(k => BOONS.find(b => b.k === k));

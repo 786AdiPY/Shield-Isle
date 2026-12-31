@@ -4,7 +4,7 @@ const PIE = document.createElement('div'); PIE.id = 'pie'; PIE.hidden = true; PI
 PIE.innerHTML = '<svg class="lines" aria-hidden="true"><path class="wedge"/><path class="trail"/><path class="ray"/></svg><button class="up" aria-label="Back"></button><div class="kids"></div><button class="hub"></button>';
 const pie = { v: -1, path: [], at: [0, 0], from: null, items: [], on: -1, sig: '', drag: null, busy: 0 }, pq = s => PIE.querySelector(s);
 const tick2 = () => { if (!calm && navigator.vibrate && matchMedia('(hover:none)').matches) try { navigator.vibrate(6); } catch { } };
-const PIE_R = () => (wpx < 460 ? Math.min(112, wpx / 2 - 74) : Math.min(134, hpx * .24)) + (pie.path[pie.path.length - 1] === 'mil' ? Math.min(18, Math.max(0, wpx / 2 - 170)) : 0);
+const PIE_R = () => (wpx < 460 ? Math.min(124, wpx / 2 - 70) : Math.min(134, hpx * .24)) + (pie.path[pie.path.length - 1] === 'mil' ? Math.min(18, Math.max(0, wpx / 2 - 170)) : 0);
 const GOOD = { 0: 'Holds the line', 1: 'Stops riders, throws spears', 2: 'Shoots from afar', 9: 'Five at once', 7: 'Fast, breaks archers', 6: 'Burns whole groups', 4: 'Breaks walls', 5: 'Shrugs off arrows' };
 
 /* ---------- What is in it ---------- */
@@ -20,7 +20,7 @@ function pieItems(v, ring) {
 }
 const PIE_T = { main: '', mil: 'Recruit', dev: 'Build', def: 'Defence', eco: 'Economy', gar: 'Garrison', port: 'Harbour' };
 function pieHub(v, ring) { // what the middle says while nothing is picked
-  const n = v.q?.length || 0, tm = S.teams[0]; if (v.o !== 0) return [v.n, `Level ${v.l} ${War.LEVELS[v.l]}`]; if (ring === 'main') return [v.n, n ? `${n} in training` : `Level ${v.l} ${War.LEVELS[v.l]}`];
+  const n = v.q?.length || 0, tm = S.teams[0]; if (v.o !== 0) return [v.n, rankN(v)]; if (ring === 'main') return [v.n, n ? `${n} in training` : rankN(v)];
   return [PIE_T[ring], ring === 'mil' ? n ? `${n} in training` : `${War.at(S, 0, v.i).length}/${War.room(v)} here` : ring === 'port' ? v.sq?.length ? `Building, ${Math.round((v.sp || 0) * 100)}%` : `Fleet ${War.fleet(S, 0).length}/${War.FLEET}` : ring === 'gar' ? `${War.at(S, 0, v.i).length}/${War.room(v)} here` : `${tm.gold | 0} gold`];
 }
 
@@ -39,7 +39,7 @@ function pieBack() { if (pie.path.length < 2) return ACT.close(), paint(); const
 
 function pieDraw(fresh) {
   const v = War.post(S, pie.v); if (!v) return pieClose(); const ring = pie.path[pie.path.length - 1]; if (ring === 'port' && !War.port(v)) return pieBack(); pie.items = pieItems(v, ring); const back = pie.from ? pie.from.a + Math.PI : null; pie.ang = angles(pie.items.length, back); const R = PIE_R(), sig = JSON.stringify([ring, pie.items.map(i => [i[0], i[3], i[5], i[6], i[2]])]);
-  PIE.style.setProperty('--x', `${pie.at[0]}px`); PIE.style.setProperty('--y', `${pie.at[1]}px`);
+  PIE.classList.toggle('tight', R < 112); PIE.style.setProperty('--x', `${pie.at[0]}px`); PIE.style.setProperty('--y', `${pie.at[1]}px`);
   if (sig !== pie.sig) {
     const kids = pq('.kids'), same = !fresh && kids.children.length === pie.items.length; pie.sig = sig;
     kids.innerHTML = pie.items.map(([a, ic, n, c, d, ok, done, more], i) => { const g = pie.ang[i], x = Math.cos(g) * R, y = Math.sin(g) * R; return `<button role="menuitem" data-i="${i}" class="pb${Math.sin(g) > .4 && more ? ' low' : ''}${ok ? '' : done ? ' have' : ' shut'}${same ? '' : ' in'}" style="--dx:${x.toFixed(1)}px;--dy:${y.toFixed(1)}px;--i:${i}" aria-label="${n}. ${d.replace(/"/g, '')}"><i>${svg(ic)}${more ? `<s style="transform:rotate(${(g * 57.3).toFixed(0)}deg)"><em></em><em></em><em></em></s>` : ''}${done ? `<u>${TICK}</u>` : ''}</i><b>${n}</b>${c && !/^go/.test(a) ? `<small>${COIN}${c}</small>` : c ? `<small>${c}</small>` : ''}</button>`; }).join('');

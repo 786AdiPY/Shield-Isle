@@ -5,7 +5,9 @@ import { footing, fort, zone, inside, way, perched } from './fort.js';
 import { EMPIRES, COMMANDERS, perk } from './empires.js';
 import { stance, engage, resolve, cheer, FIELD } from './battle.js';
 import { TECH, knows, unlocks } from './research.js';
-import { FEAT, setLv, LEVELS, rankFull, guards, foe, lead, price, post, heavy, spawn, captain, capOf, men, at, squad, crewed, owns, room, total, queued, upCost, forge, step } from './state.js';
+import { feat, rest, feast, scare } from './feats.js';
+import { begin, stop } from './duel.js';
+import { FEAT, setLv, LEVELS, TOP, aRank, rankFull, guards, foe, lead, price, post, heavy, spawn, captain, capOf, men, at, squad, crewed, owns, room, total, queued, upCost, forge, step } from './state.js';
 
 /* How a camp can stand */
 const FORMS = [{ id: 'ring', n: 'Ring', d: 'Faces every way. Good when you are not sure where they come from.' }, { id: 'line', n: 'Archer line', d: 'Wide line, archers behind it hit 20% harder.' }, { id: 'wall', n: 'Shield wall', d: 'Braced shields. Very strong in front, weak behind.' }, { id: 'square', n: 'Square', d: 'No weak side and charges break on it. Archers stay safe inside.' }], STAKE = [0, 0, 30, 55];
@@ -18,12 +20,12 @@ function order(S, t, c) {
   const tm = S.teams[t], v = c.v == null ? null : post(S, c.v), mine = v && v.o === t;
   if (['ship', 'board', 'land', 'sail', 'recall'].includes(c.c)) return sea(S, t, c);
   if (c.c === 'form') { if (tm.form === c.f) return ''; tm.form = c.f; S.ev.push({ e: 'form', t, f: c.f }); return ''; }
-  if (c.c === 'follow') { tm.man = null; tm.hold = tm.focus = null; tm.back = 0; if (tm.stance === 2) { tm.stance = LINE; tm.rest = 7; } S.ev.push({ e: 'follow', t }); return ''; }
+  if (c.c === 'follow') { if (tm.human) tm.form = 'free'; tm.man = null; tm.hold = tm.focus = null; tm.back = 0; if (tm.stance === 2) { tm.stance = LINE; tm.rest = 7; } S.ev.push({ e: 'follow', t }); return ''; }
   if (c.c === 'fallback') { const me = capOf(S, t); if (!me) return 'Captain is down'; tm.hold = tm.focus = null; if (tm.stance === 2) tm.rest = 7; tm.stance = LINE; tm.back = 6; S.ev.push({ e: 'fallback', t }); return ''; }
   if (c.c === 'focus') { const me = capOf(S, t); if (!me) return 'Captain is down'; const o = mark(S, t, me, c.a ?? me.a); if (!o) return 'No enemy close enough to point at'; if (tm.focus === o.id) { tm.focus = null; S.ev.push({ e: 'focus', t, id: 0 }); return ''; } tm.focus = o.id; tm.back = 0; if (tm.hold && !tm.hold.sea) tm.hold = null; S.ev.push({ e: 'focus', t, id: o.id, k: o.k, ship: !!o.mx && o.crew != null }); return ''; }
   if (c.c === 'train') { // five at once are cheaper
     if (!mine || v.camp) return 'Troops train in villages'; const list = c.k === 9 ? [0, 0, 0, 1, 1] : [c.k], K = KIND[c.k], cost = price(S, t, c.k); if (!knows(tm, c.k)) return `Research ${TECH[unlocks[c.k]].n} first`;
-    if (S.arena && tm.all) { v.q.push(...list); return ''; } if (K?.need > v.b) return `${K.n}s need a ${LEVELS[K.need + 1].toLowerCase()} here`; if (K?.max <= heavy(S, t, c.k)) return `${K.max} ${K.n.toLowerCase()}s is the most you can have`;
+    if (S.arena && tm.all) { v.q.push(...list); return ''; } if (K?.need > v.b) return `${K.n}s need ${aRank(K.need + 1)} here`; if (K?.max <= heavy(S, t, c.k)) return `${K.max} ${K.n.toLowerCase()}s is the most you can have`;
     if (tm.gold < cost) return 'Not enough coins'; if (men(S, t).length + queued(S, t) + list.length > total(S, t)) return t ? 'Army is full' : 'This land cannot feed more than 150 troops'; if (at(S, t, v.i).length + v.q.length + list.length > room(v)) return 'The garrison is full. Rally some troops or upgrade the village.';
     tm.gold -= cost; v.q.push(...list); return '';
   }
@@ -33,14 +35,14 @@ function order(S, t, c) {
     const step = q.length / n; for (let i = 0; i < n; i++) q[Math.floor(i * step)].g = v.i; S.ev.push({ e: 'move', t, n, to: v.i }); return '';
   }
   if (c.c === 'camp') { // dig in where the captain stands
-    const me = capOf(S, t), q = squad(S, t); if (!me) return 'Captain is down'; if (me.sea) return 'Land first'; if (!q.length) return 'No troops with your captain'; if (S.vil.some(v => v.o === t && Math.hypot(v.x - me.x, v.y - me.y) < (v.hill ? 9 : v.fo ? 13 : 7))) return 'You are at a village. Station them there.';
+    const me = capOf(S, t), q = squad(S, t); if (!me) return 'Captain is down'; if (me.sea) return 'Land first'; if (!q.length) return 'No troops with your captain'; if (S.vil.some(v => v.o === t && Math.hypot(v.x - me.x, v.y - me.y) < (v.hill && !v.fo ? 9 : v.fo ? v.fe + 3.7 : 7))) return 'You are at a village. Station them there.';
     const k = pitch(S, t, me.x, me.y); if (typeof k === 'string') return k; const n = Math.min(q.length, 30 - at(S, t, k.i).length); if (n < 1) return 'This camp is full'; let stay = q; if (c.pick) { const left = { ...c.pick }; stay = q.filter(u => left[u.k] > 0 && left[u.k]--); if (!stay.length) { if (!at(S, t, k.i).length) S.camps = S.camps.filter(o => o !== k); return 'Pick who stays here'; } } stay = stay.slice(0, 30 - at(S, t, k.i).length); stay.forEach(u => u.g = k.i); if (c.form) k.form = c.form; if (c.face != null) k.face = c.face; S.march = t === 0 ? null : S.march; S.ev.push({ e: 'camp', t, v: k.i, n: stay.length }); return '';
   }
   if (c.c === 'shift') { // move a garrison from one of your places to another
     const to = post(S, c.to), g = at(S, t, c.v); if (!mine || !to || to.o !== t) return 'Pick one of your own places'; if (to === v) return 'They are already there'; if (!g.length) return 'No troops stationed here'; if (hasSea(S.map) && island(S.map, v.x, v.y + (v.camp ? 0 : 2.6)) !== island(S.map, to.x, to.y + (to.camp ? 0 : 2.6))) return 'That place is overseas. Send ships from a port.'; const n = Math.min(g.length, c.n || 99, (to.camp ? 30 : room(to)) - at(S, t, c.to).length); if (n < 1) return `${to.n} is full`; g.slice(0, n).forEach(u => u.g = to.i); S.ev.push({ e: 'shift', t, v: c.to, n }); return '';
   }
   if (c.c === 'build') { // one feature, once
-    const F = FEAT[c.k]; if (!F || !mine || v.camp) return 'Not your village'; if (F.sea && !berth(S.map, v.x, v.y)) return 'No open water close enough for a port'; if (v.ft?.[c.k]) return 'Already built'; if (v.l < F.lv && !tm.all) return `Needs a ${LEVELS[F.lv].toLowerCase()}`; if (v.alarm > 0) return 'Not while enemies are here'; if (tm.gold < F.cost) return 'Not enough coins'; tm.gold -= F.cost; (v.ft ||= {})[c.k] = 1; if (c.k === 'port') { v.ph = 1; v.sq = []; v.sp = 0; v.po = t; } if (c.k === 'tower') { v.fresh = 1; v.gt = .3; } S.ev.push({ e: 'built', t, v: v.i, k: c.k }); return '';
+    const F = FEAT[c.k]; if (!F || !mine || v.camp) return 'Not your village'; if (F.sea && !berth(S.map, v.x, v.y)) return 'No open water close enough for a port'; if (v.ft?.[c.k]) return 'Already built'; if (v.l < F.lv && !tm.all) return `Needs ${aRank(F.lv)}`; if (v.alarm > 0) return 'Not while enemies are here'; if (tm.gold < F.cost) return 'Not enough coins'; tm.gold -= F.cost; (v.ft ||= {})[c.k] = 1; if (c.k === 'port') { v.ph = 1; v.sq = []; v.sp = 0; v.po = t; } if (c.k === 'tower') { v.fresh = 1; v.gt = .3; } S.ev.push({ e: 'built', t, v: v.i, k: c.k }); return '';
   }
   if (c.c === 'gate') { // bar it or raise it. A barred gate still opens for its own men while no enemy is close
     if (!mine || v.camp || !fort(v)) return 'No gate there'; if (!v.shut && v.brk > 0) return `The gate is broken. The carpenters need ${Math.ceil(v.brk)}s.`; v.shut = v.shut ? 0 : 1; S.ev.push({ e: 'gate', t, v: v.i, on: v.shut }); return ''; }
@@ -50,10 +52,10 @@ function order(S, t, c) {
   if (c.c === 'campset') { if (!v?.camp || !mine) return 'No camp there'; if (c.form) v.form = c.form; if (c.face != null) v.face = c.face; return ''; }
   if (c.c === 'fort') { if (!v?.camp || !mine) return 'No camp there'; if (v.w > 2) return 'Strongest already'; if (tm.gold < STAKE[v.w + 1]) return 'Not enough coins'; tm.gold -= STAKE[v.w + 1]; v.w++; return ''; }
   if (c.c === 'campat') { // everyone stationed at one place walks to a spot on the map and digs in
-    const g = at(S, t, c.v); if (!g.length) return 'No troops stationed here'; const n = tileOf(c.x, c.y); if (c.x < 1 || c.y < 1 || c.x > W - 1 || c.y > W - 1 || solid(S.map[n])) return 'Pick open ground'; if (S.vil.some(v => Math.hypot(v.x - c.x, v.y - c.y) < (v.hill ? 15 : v.fo ? 13 : 7))) return 'Too close to a village';
+    const g = at(S, t, c.v); if (!g.length) return 'No troops stationed here'; const n = tileOf(c.x, c.y); if (c.x < 1 || c.y < 1 || c.x > W - 1 || c.y > W - 1 || solid(S.map[n])) return 'Pick open ground'; if (S.vil.some(v => Math.hypot(v.x - c.x, v.y - c.y) < (v.hill && !v.fo ? 15 : v.fo ? v.fe + 3.7 : 7))) return 'Too close to a village';
     if (field(S.map, n)[tileOf(...footing(S, g[0]))] > 9998) return 'No path there'; const k = pitch(S, t, c.x, c.y); if (typeof k === 'string') return k; if (at(S, t, k.i).length + g.length > 30 && k.i !== c.v) return 'That camp is full'; g.forEach(u => u.g = k.i); S.ev.push({ e: 'camp', t, v: k.i, n: g.length }); return '';
   }
-  if (c.c === 'up') { if (!mine) return 'Not your village'; if (v.camp) return 'Camps grow with stakes, not levels'; if (v.l > 4) return 'Already an Imperial Stronghold'; if (!tm.all && rankFull(S, t, v.l + 1)) return rankFull(S, t, v.l + 1); if (v.alarm > 0) return 'Not while enemies are here'; const cost = upCost(v); if (tm.gold < cost) return 'Not enough coins'; tm.gold -= cost; setLv(v, v.l + 1); v.fresh = 1; v.gt = .3; S.ev.push({ e: 'up', t, v: v.i, l: v.l }); return ''; }
+  if (c.c === 'up') { if (!mine) return 'Not your village'; if (v.camp) return 'Camps grow with stakes, not levels'; if (v.hill === 2 && v.l > 1) return 'A mountain top has no room for more than a Fortress'; if (v.l >= TOP) return `${LEVELS[TOP]} is the highest rank for now`; if (!tm.all && rankFull(S, t, v.l + 1)) return rankFull(S, t, v.l + 1); if (v.alarm > 0) return 'Not while enemies are here'; const cost = upCost(v); if (tm.gold < cost) return 'Not enough coins'; tm.gold -= cost; setLv(v, v.l + 1); v.fresh = 1; v.gt = .3; S.ev.push({ e: 'up', t, v: v.i, l: v.l }); return ''; }
   if (c.c === 'scout') { if (S.scouts.some(s => s.v === v.i)) return 'Scout is on the way'; if (tm.gold < 10) return 'A scout costs 10 coins'; const h = nearest(S, v.x, v.y, t) || capOf(S, t); if (!h) return 'No one to send'; tm.gold -= 10; S.scouts.push({ v: v.i, x: h.x, y: h.y + 2.6, px: h.x, py: h.y + 2.6, a: 0 }); return ''; }
   if (c.c === 'study') {
     const R = TECH[c.k]; if (!R || tm.tech[c.k]) return 'Already known'; if (R.need && !tm.tech[R.need]) return `Needs ${TECH[R.need].n}`; if (tm.gold < R.cost) return 'Not enough coins'; tm.gold -= R.cost; tm.tech[c.k] = 1; S.ev.push({ e: 'learned', t, k: c.k }); return '';
@@ -71,13 +73,16 @@ function order(S, t, c) {
     let left = lead(S, t) - crewed(S, t).length; for (const k in c.from) { const g = at(S, t, +k), n = Math.min(c.from[k], g.length, left); left -= n; g.slice(g.length - n).forEach(u => u.g = -1); }
     if (squad(S, t).length < 1) return 'Pick some troops first'; S.march = { v: v.i, side: c.side, path: p.path, i: 0 }; S.goal = v.i; tm.stance = LINE; tm.hold = null; S.ev.push({ e: 'launch', t, v: v.i, n: squad(S, t).length }); return '';
   }
+  if (c.c === 'feat') return feat(S, t, c.i | 0); if (c.c === 'rest') return rest(S, t); if (c.c === 'feast') return feast(S, t);
+  if (c.c === 'refuse') { if (!S.dare) return ''; S.dare = null; cheer(tm, -12); S.ev.push({ e: 'refused', t }); return ''; }
+  if (c.c === 'yield') { if (!S.duel || S.duel.ph === 'end') return ''; cheer(tm, -30); stop(S, 1, t); return ''; }
   if (c.c === 'rally') { // the commander's call: harder, faster, and a second wind
-    const me = capOf(S, t); if (!me) return 'Captain is down'; if (tm.call > 0) return `War cry is ready in ${Math.ceil(tm.call)}s`; tm.rally = 10; tm.call = 55; cheer(tm, 25); for (const u of S.units) if (u.t === t && u.g < 0 && Math.hypot(u.x - me.x, u.y - me.y) < 14) u.hp = Math.min(u.mx, u.hp + u.mx * .25); S.ev.push({ e: 'rally', t, x: me.x, y: me.y }); return '';
+    const me = capOf(S, t); if (!me) return 'Captain is down'; if (S.duel && (S.duel.a === t || S.duel.b === t)) return 'Not in a duel'; if (tm.call > 0) return `War cry is ready in ${Math.ceil(tm.call)}s`; tm.rally = 10; tm.call = 55; cheer(tm, 25); if (!me.sea) scare(S, t, me, 9, 6); for (const u of S.units) if (u.t === t && u.g < 0 && Math.hypot(u.x - me.x, u.y - me.y) < 14) u.hp = Math.min(u.mx, u.hp + u.mx * .25); S.ev.push({ e: 'rally', t, x: me.x, y: me.y }); return '';
   }
   if (c.c === 'hold') { const me = capOf(S, t); if (!me) return 'Captain is down'; if (S.duel) return 'The armies are watching the duel'; if (tm.hold) tm.hold = null; else { if (!squad(S, t).length) return 'No troops with you'; { const s = me.sea && S.ships.find(s => s.id === me.sea); tm.hold = s ? { sea: 1, x: s.x, y: s.y, a: s.a } : { ax: me.x, ay: me.y, af: tm.af }; tm.back = 0; tm.focus = null; } if (tm.stance === 2) tm.stance = LINE; } S.ev.push({ e: 'hold', t, on: !!tm.hold }); return ''; }
   if (c.c === 'duel') { // leader against leader, winner takes everything
     const me = capOf(S, t); if (!me) return 'Captain is down'; if (me.sea) return 'Not from a ship'; if (S.duel) return 'You are already fighting'; const o = rivalNear(S, t); if (!o) return 'No enemy leader close enough'; if (o.hp < o.mx * .4) return `${COMMANDERS[S.teams[o.t].cmd].n} is too hurt to accept`;
-    S.duel = { a: t, b: o.t, x: (me.x + o.x) / 2, y: (me.y + o.y) / 2, t: 0 }; for (const c of [me, o]) { const q = S.teams[c.t]; q.hold ||= { ax: q.ax, ay: q.ay, af: q.af }; q.stance = LINE; q.rally = 0; } S.march = null; S.ev.push({ e: 'duel', t, who: o.t }); return '';
+    begin(S, t, o.t); return '';
   }
   if (c.c === 'muster') { // recruit without leaving the field: the closest village with room trains them
     const me = capOf(S, t); if (!me) return 'Captain is down'; const l = owns(S, t).filter(v => !(v.alarm > 0)).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y)); let no = 'No village can train right now'; for (const v of l) for (const k of knows(tm, 9) && tm.gold >= price(S, t, 9) ? [9, 0] : [0]) { no = order(S, t, { c: 'train', v: v.i, k }); if (!no) { S.ev.push({ e: 'muster', t, v: v.i, n: k === 9 ? 5 : 1 }); return ''; } } return no;
@@ -114,7 +119,7 @@ function regroup(S, t) { // free: captain wakes in the closest village, half the
 
 /* Inside an outpost a march goes by its stairs and its gate, not straight along the map's tiles */
 function onward(S, me, m) {
-  const v = zone(S, me.x, me.y); if (!v || !(inside(v, me.x, me.y, 9.6) || perched(me))) return null; const at = k => [(m.path[k] % N + .5) * T, ((m.path[k] / N | 0) + .5) * T]; let k = m.i; while (k < m.path.length - 1 && inside(v, ...at(k))) k++; m.i = k; const p = k === m.path.length - 1 && m.end ? m.end : at(k); if (inside(v, ...p) && Math.hypot(p[0] - me.x, p[1] - me.y) < 1.4 && !perched(me)) return null; return way(S, me, p[0], p[1]);
+  const v = zone(S, me.x, me.y); if (!v || !(inside(v, me.x, me.y, .3) || perched(me))) return null; const at = k => [(m.path[k] % N + .5) * T, ((m.path[k] / N | 0) + .5) * T]; let k = m.i; while (k < m.path.length - 1 && inside(v, ...at(k))) k++; m.i = k; const p = k === m.path.length - 1 && m.end ? m.end : at(k); if (inside(v, ...p) && Math.hypot(p[0] - me.x, p[1] - me.y) < 1.4 && !perched(me)) return null; return way(S, me, p[0], p[1]);
 }
 function marching(S, me, I) { // the captain leads the army to the chosen side by himself
   if (S.march.free) return trek(S, me, I, order); const m = S.march, foe = !m.flee && me.foe && me.fd < 9.5 && !(me.foe.gd && me.foe.g !== m.v && me.fd > 4); while (m.i < m.path.length - 1 && Math.hypot((m.path[m.i] % N + .5) * T - me.x, ((m.path[m.i] / N | 0) + .5) * T - me.y) < 1.5) m.i++;

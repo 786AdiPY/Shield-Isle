@@ -133,22 +133,37 @@ const A = new THREE.Matrix4(), B = new THREE.Matrix4(), P = new THREE.Matrix4();
 const local = (x, y, z, rx = 0, ry = 0, rz = 0, s = 1) => { B.compose(V.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz)), V2.set(s, s, s)); return P.multiplyMatrices(A, B); };
 
 const shade = (c, k) => '#' + new THREE.Color(c).multiplyScalar(k).getHexString();
-const M = new THREE.Matrix4();
+const M = new THREE.Matrix4(), SWAY = new THREE.Matrix4();
+/* The body over the legs: it leans into a run, rolls over the foot it stands on, turns against the stride. Standing, he shifts his weight and looks about. Every man has his own beat. */
+function sway9(o) {
+  const R = o.run, I = 1 - R, i = o.id || 0, c = Math.cos(o.walk), s = Math.sin(o.walk), k = o.brace ? .3 : 1; E.set(R * .15 * k + (o.lean || 0) + I * Math.sin(clock * 1.5 + i) * .012, (-s * .17 * R + I * (Math.sin(clock * .31 + i * 1.7) * .13 + Math.sin(clock * .77 + i * 2.9) * .05)) * k, (c * .075 * R + I * Math.sin(clock * .53 + i * 2.1) * .03) * k - (o.bank || 0));
+  A.copy(M).multiply(SWAY.makeRotationFromEuler(E).setPosition(c * .035 * R, 0, 0));
+}
 function soldier(k, t, x, z, a, o) { // t is an empire number
-  const G0 = o.g || 0; A.compose(V.set(x, (o.y || 0) + G0, z), Q.setFromEuler(E.set(o.rx || 0, Math.PI / 2 - a, 0, 'YXZ')), V2.setScalar(k === 3 ? 1.22 : k === 4 ? .85 : k === 5 ? 2.15 : 1)); E.order = 'XYZ'; M.copy(A); B.makeTranslation(x, .045 + G0, z); if (k === 5) B.scale(V.set(2, 1, 2)); if (k === 7) B.scale(V.set(1.7, 1, 1.7)); if (!o.rx && G0 >= 0) put(DISC, B, WHITE);
+  if (k === 3 && hero(t, x, z, a, o)) return; // the commander has a body of his own: hero.js
+  if (k < 3 && !o.duel && man9(k, t, x, z, a, o)) return; // so have swordsmen, spearmen and archers: men.js
+  const big9 = DRILL ? [1, 1, 1.27, 1, 1.12, 1.16, 1.27, 1.2][k] : 1, G0 = o.g || 0; A.compose(V.set(x, (o.y || 0) + G0, z), Q.setFromEuler(E.set(o.rx || 0, Math.PI / 2 - a, 0, 'YXZ')), V2.setScalar(big9 * (k === 3 ? 1.22 : k === 4 ? .85 : k === 5 ? 2.15 : 1))); E.order = 'XYZ'; M.copy(A); B.makeTranslation(x, .045 + G0, z); if (k === 5) B.scale(V.set(2, 1, 2)); if (k === 7) B.scale(V.set(1.7, 1, 1.7)); if (!o.rx && G0 >= 0) put(DISC, B, WHITE);
   if (k === 7) return rider(t, a, o);
-  const c = o.flash ? HURT : teamCol[t], n = o.flash ? HURT : WHITE, bob = Math.abs(Math.sin(o.walk)) * .07 * o.run, sw = Math.sin(o.walk) * .8 * o.run;
+  const c = o.flash ? HURT : teamCol[t], n = o.flash ? HURT : WHITE, bob = Math.abs(Math.cos(o.walk)) * .085 * o.run, sw = Math.sin(o.walk) * .85 * o.run; if (!o.rx) sway9(o);
   if (o.lo && k !== 5 && k !== 4 && !o.bare) { const f = FARS[k === 6 ? 3 : k === 3 ? 0 : k]; put(f[0], local(0, bob, 0), c); put(f[1], local(0, bob, 0), n); return; }
-  A.copy(M); if (k !== 6) { put(LEG, local(.13, .3, 0, sw), n); put(LEG, local(-.13, .3, 0, -sw), n); }
-  put(BA[k], local(0, bob, 0, o.run * .1), c); put(BB[k], local(0, bob, 0, o.run * .1), n);
-  if (k < 2 || k === 3) { const m = local(0, bob + (k === 3 ? .04 : 0), 0, o.run * .1); if (HA[t]) put(HA[t], m, c); put(HB[t], m, o.flash ? HURT : k === 3 ? GILT : WHITE); }
-  const hit = o.sw > 0 ? Math.sin(o.sw * Math.PI) : 0; if (o.bare) return;
-  if (k === 0 || k === 3 || k === 5) put(t === 7 && k !== 5 ? KATANA : WP[k], local(.36, .58 + bob, .16 + hit * .35, .35 + hit * 1.5), n);
-  else if (k === 1) put(WP[1], local(.36, .62 + bob, .1 + hit * .5, o.brace ? 1.35 : .12 + hit * 1.3), n);
-  else if (k === 2) put(WP[2], local(-.3, .66 + bob, .3), n);
+  if (k !== 6) { const X = SWAY.copy(A); A.copy(M); put(LEG, local(.13, .3 + Math.max(0, Math.cos(o.walk)) * .07 * o.run, 0, sw), n); put(LEG, local(-.13, .3 + Math.max(0, -Math.cos(o.walk)) * .07 * o.run, 0, -sw), n); A.copy(X); }
+  put(BA[k], local(0, bob, 0), c); put(BB[k], local(0, bob, 0), n);
+  if (k < 2 || k === 3) { const m = local(0, bob + (k === 3 ? .04 : 0), 0); if (HA[t]) put(HA[t], m, c); put(HB[t], m, o.flash ? HURT : k === 3 ? GILT : WHITE); }
+  if (o.duel) return duelist(t, o, c, n, bob); const arm = Math.sin(o.walk) * .3 * o.run * (o.brace ? .2 : 1), hit = o.sw > 0 ? Math.sin(o.sw * Math.PI) : 0; if (o.bare) return;
+  if (k === 0 || k === 3 || k === 5) put(t === 7 && k !== 5 ? KATANA : WP[k], local(.36, .58 + bob, .16 + hit * .35 - arm * .35, .35 + hit * 1.5 + arm), n);
+  else if (k === 1 && o.aim) put(WP[1], local(.34, 1.0 + bob, -.12, 1.42), n); else if (k === 1 && o.sw > .3 && o.volley) { /* it is in the air */ }
+  else if (k === 1) put(WP[1], local(.36, .62 + bob, .1 + hit * .5, o.brace ? 1.35 : .12 + hit * 1.3 + arm * .35), n);
+  else if (k === 2) put(WP[2], local(-.3, .66 + bob, .3 + arm * .3, arm * .3), n);
   else if (k === 6) { put(WP[6], local(.36, .42 + bob + hit * .3, .14, .1 - hit * .5), n); }
-  if (t === 5 && (k < 2 || k === 3)) { const up = o.brace, m = local(up ? 0 : -.32, (up ? .7 : .62) + bob, up ? .44 : .27, 0, up ? 0 : -.35); put(ASPA, m, c); put(ASPB, m, n); }
-  else if (k === 1) { const up = o.brace, m = local(up ? 0 : -.3, (up ? .72 : .6) + bob, up ? .42 : .27, 0, up ? 0 : -.35); put(TALA, m, c); put(TALB, m, n); } else if (KIND[k]?.shield) { const up = o.brace; put(SHA, local(up ? 0 : -.3, (up ? .72 : .58) + bob, up ? .42 : .26, 0, up ? 0 : -.35), c); put(SHB, local(up ? 0 : -.3, (up ? .72 : .58) + bob, up ? .42 : .26, 0, up ? 0 : -.35), n); }
+  if (t === 5 && (k < 2 || k === 3)) { const up = o.brace, m = local(up ? 0 : -.32, (up ? .7 : .62) + bob, (up ? .44 : .27) + arm * .3, 0, up ? 0 : -.35); put(ASPA, m, c); put(ASPB, m, n); }
+  else if (k === 1) { const up = o.brace, m = local(up ? 0 : -.3, (up ? .72 : .6) + bob, (up ? .42 : .27) + arm * .3, 0, up ? 0 : -.35); put(TALA, m, c); put(TALB, m, n); } else if (KIND[k]?.shield) { const up = o.brace; put(SHA, local(up ? 0 : -.3, (up ? .72 : .58) + bob, (up ? .42 : .26) + arm * .3, 0, up ? 0 : -.35), c); put(SHB, local(up ? 0 : -.3, (up ? .72 : .58) + bob, (up ? .42 : .26) + arm * .3, 0, up ? 0 : -.35), n); }
+}
+
+/* A leader in a duel. The blade shows his guard, draws back on that side, then cuts across. X is his left. */
+function duelist(t, o, c, n, bob) {
+  const F = o.duel, g = F.act ? F.d : F.g, X = 1 - g, p = F.act ? F.t / F.w : 0, pull = F.act ? Math.min(1, p / .7) : 0, cut = F.act ? Math.max(0, (p - .7) / .3) * .55 : o.sw > 0 ? 1 - o.sw * .45 : 0, far = F.act === 'heavy' || F.act === 'last' ? 1.35 : 1, blade = t === 7 ? KATANA : WP[3], down = F.stun > 0 ? Math.min(1, F.stun * 3) : 0, shove = F.act === 'shove';
+  if (down) put(blade, local(.44, .5 + bob, .1, 1.9, 0, -.5), n); else if (!X) put(blade, local(.1, 1.12 + pull * .16 - cut * .5 + bob, .06 - pull * .12 + cut * .55, -.15 - pull * .75 * far + cut * 2.7), n); else put(blade, local(X * (.42 + pull * .12) * (1 - 1.7 * cut), .82 + pull * .12 - cut * .1 + bob, .14 - pull * .1 + cut * .5, .35 + cut * 1.1, 0, -X * (.7 + pull * .7 * far) * (1 - 1.9 * cut)), n);
+  const sh = shove ? .3 + Math.sin(Math.min(1, p) * Math.PI) * .45 : F.away ? .42 : .3, sx = shove ? 0 : X ? -X * .27 : -.3, sy = (F.away ? .74 : .62) + (X ? 0 : .06) + bob - down * .2; if (t === 5) { const m = local(sx, sy, sh, 0, X * .3); put(ASPA, m, c); put(ASPB, m, n); } else { const m = local(sx, sy, sh, 0, X * .3); put(SHA, m, c); put(SHB, m, n); }
 }
 
 function catapult(t, x, z, a, o) { // rolls when it moves, arm snaps up when it throws, then winds back
@@ -159,7 +174,11 @@ function catapult(t, x, z, a, o) { // rolls when it moves, arm snaps up when it 
 /* A field camp: tents and a fire in the middle, stakes laid out for the formation it holds. face is where it looks, w how strong the stakes are. */
 const camp = (c, form = 'ring', face = 0, w = 1) => {
   const o = [], cf = Math.cos(face), sf = Math.sin(face), at = (ah, sd) => [cf * ah - sf * sd, sf * ah + cf * sd], back = form === 'ring' ? 0 : form === 'square' ? 0 : -1.4, tent = (ah, sd, q, h, k) => { const [x, z] = at(ah, sd); o.push([cone(q, h, 4), k, x, h / 2, z, 0, -face + .78], [box(.3, .42, .06), dark, x + cf * q * .5, .21, z + sf * q * .5, 0, -face + 1.57]); };
-  tent(back - .5, -1, .8, 1.05, c); tent(back - .4, 1, .66, .9, shade(c, .85)); { const [x, z] = at(back + .6, 0); o.push([box(.55, .1, .12), wood, x, .07, z, 0, .6], [box(.55, .1, .12), wood, x, .07, z, 0, -.6], [cone(.15, .4, 4), '#ff7a2b', x, .3, z]); const [u, v] = at(back - 1.3, .1); o.push([box(.5, .36, .36), '#a9683a', u, .18, v, 0, .4], [cyl(.18, .2, .42, 9), wood, u + .5, .21, v + .2]); }
+  // The leader's round pavilion in his own colours, a soldiers' tent, a fire with a pot over it, benches, a rack of spears and the banner
+  { const [x, z] = at(back - .75, -1.15), n = 10, q = .92; for (let i = 0; i < n; i++) { const a = i / n * 6.283, k = i % 2 ? c : '#f3e6c8', one = (r0, r1, h) => new THREE.CylinderGeometry(r0, r1, h, 1, 1, true, a, 6.283 / n + .01); if (Math.abs(Math.atan2(Math.sin(a + .31 - 1.57 + face), Math.cos(a + .31 - 1.57 + face))) > .3) o.push([one(q, q * 1.04, .8), k, x, .4, z]); o.push([one(.03, q * 1.2, .72), i % 2 ? shade(c, .82) : '#e6d5b0', x, 1.15, z]); } o.push([cyl(q * 1.21, q * 1.17, .09, n), gold, x, .8, z], [cyl(.025, .025, .5, 5), wood, x, 1.7, z], [ball(.06, 7, 5), gold, x, 1.96, z], [box(.34, .16, .02), c, x + .18, 1.82, z]); }
+  tent(back - .4, 1.15, .7, .95, shade(c, .85)); { const [x, z] = at(back + .75, 0); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; o.push([new THREE.IcosahedronGeometry(.09, 0), i % 2 ? '#8f8a80' : '#a59e90', x + Math.cos(a) * .36, .06, z + Math.sin(a) * .36]); } o.push([box(.55, .1, .12), wood, x, .1, z, 0, .6], [box(.55, .1, .12), wood, x, .1, z, 0, -.6], [cone(.17, .42, 5), '#ff7a2b', x, .32, z], [cone(.09, .3, 5), '#ffd15c', x, .3, z]); for (const a of [0, 2.1, 4.2]) o.push([cyl(.022, .028, 1.15, 5), wood, x + Math.cos(a) * .22, .52, z + Math.sin(a) * .22, -Math.sin(a) * .4, 0, Math.cos(a) * .4]); o.push([cyl(.13, .1, .17, 9), dark, x, .62, z], [cyl(.012, .012, .3, 4), dark, x, .84, z]);
+    for (const s of [-1, 1]) { const [bx, bz] = at(back + .75, s * 1.05); o.push([cyl(.11, .11, .85, 7), '#8a5532', bx, .13, bz, Math.PI / 2, 0, -face + 1.5708]); } { const [rx, rz] = at(back - 1.6, .35), w9 = -face; o.push([box(.06, .7, .06), wood, rx, .35, rz], [box(.06, .06, .9), '#a9683a', rx, .66, rz, 0, w9]); for (const k of [-.3, -.1, .1, .3]) { const [sx, sz] = at(back - 1.5, .35 + k); o.push([cyl(.02, .02, 1.5, 4), wood, sx, .75, sz, 0, 0, .08], [cone(.05, .18, 4), steel, sx - .06, 1.56, sz]); } }
+    { const [fx2, fz] = at(back + 1.75, 1.7); o.push([cyl(.035, .045, 2.6, 6), wood, fx2, 1.3, fz], [ball(.07, 7, 5), gold, fx2, 2.64, fz], [box(.05, .05, .66), wood, fx2, 2.42, fz, 0, -face], [box(.03, 1.0, .58), c, fx2, 1.9, fz, 0, -face], [box(.035, .12, .58), gold, fx2, 1.42, fz, 0, -face]); } const [u, v] = at(back - 1.5, 1.6); o.push([box(.5, .36, .36), '#a9683a', u, .18, v, 0, .4], [cyl(.18, .2, .42, 9), wood, u + .5, .21, v + .2]); }
   const stake = (ah, sd, dir, big) => { const [x, z] = at(ah, sd), a = face + dir, h = .8 + big * .28; o.push([cone(.1 + big * .015, h, 5), big > 1 ? '#8a5532' : '#a9683a', x, h * .44, z, Math.sin(a) * .55, 0, -Math.cos(a) * .55]); if (big > 1) o.push([cyl(.09, .11, .62, 6), wood, x - Math.cos(a) * .4, .3, z - Math.sin(a) * .4]); }, L = w - 1;
   if (form === 'ring') for (let i = 0; i < 20 + L * 6; i++) { const n = 20 + L * 6, a = i / n * 6.283; if (Math.abs(Math.sin(a * 2)) < .2) continue; stake(Math.cos(a) * 3.7, Math.sin(a) * 3.7, a, L); }
   else if (form === 'square') for (let e = 0; e < 4; e++) for (let i = 0; i < 7 + L * 2; i++) { const n = 6 + L * 2, t = (i / n - .5) * 7, d = e * 1.5708; if (Math.abs(t) < .55) continue; stake(Math.cos(d) * 3.7 - Math.sin(d) * t, Math.sin(d) * 3.7 + Math.cos(d) * t, d, L); }

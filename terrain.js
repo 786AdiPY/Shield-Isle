@@ -2,7 +2,7 @@
 /* ---------- How high things stand ---------- */
 let spans = [];
 function gy(x, z) { // ground under a pair of feet: up the mountain, down in the water, or on a bridge
-  const h = War.height(x, z); if (h) return h; if (coastal()) return bed(War.coast(x, z)); const t = S.map[Math.min(N - 1, Math.max(0, z / T | 0)) * N + Math.min(N - 1, Math.max(0, x / T | 0))]; if (t !== War.RIVER && t !== War.BRIDGE) return 0;
+  const h = War.height(x, z); if (h > (S.gen > 3 ? .02 : 0)) return h; if (coastal()) return bed(War.coast(x, z)); const t = S.map[Math.min(N - 1, Math.max(0, z / T | 0)) * N + Math.min(N - 1, Math.max(0, x / T | 0))]; if (t !== War.RIVER && t !== War.BRIDGE) return 0;
   for (const b of spans) { const dx = x - b.x, dz = z - b.y, a = Math.cos(b.a) * dx + Math.sin(b.a) * dz, s = Math.cos(b.a) * dz - Math.sin(b.a) * dx, k = a / b.l * 2; if (Math.abs(s) < 1.5 && Math.abs(k) < 1.05) return .1 + .42 * Math.max(0, 1 - k * k); }
   let d = 9; for (const p of War.rivers(S.type, S.seed)) for (let i = 0; i < p.length; i += 1) { const q = Math.hypot(p[i][0] - x, p[i][1] - z); if (q < d) d = q; } return d > 1.6 ? 0 : -.34 * Math.min(1, (1.6 - d) * 1.4);
 }
@@ -15,6 +15,12 @@ function plateau(H, b, r) {
     if (j < 3) COL.copy(cp); else if (j < 4) COL.copy(cg); else if (on) COL.copy(cp).multiplyScalar(.96); else { const an = i / A0 * 6.283, nz = Math.sin(an * 9 + my * .7 + n1) * .5 + Math.sin(an * 23 + my * 1.6 + n2) * .3 + Math.sin(an * 4 - my + n2) * .4; COL.copy(cs[1]).lerp(cs[nz > 0 ? 0 : 2], Math.min(1, Math.abs(nz))).multiplyScalar(.74 + my * .075); if (up > .76) COL.lerp(cg, Math.min(.5, (up - .76) * 3)); } if (snow && !on && j > 3) COL.lerp(wh, Math.max(0, Math.min(.75, (my - 2.2) * .4 + (up - .5) * .5))); COL.multiplyScalar(.94 + r() * .1); const base = COL.clone(); for (const p of [a, b2, c]) { pos.push(p[0], p[1], p[2]); if (j < 4) { const q = Math.hypot(p[0] - H.x, p[2] - H.y), an = Math.atan2(p[2] - H.y, p[0] - H.x), z = Math.sin(an * 5 + n1) * .9 + Math.sin(an * 11 + n2) * .6, k = Math.max(0, Math.min(1, (q + z - 4.4) / 3)); COL.copy(cp).lerp(cg, Math.min(1, p[3] && q > 7 ? k * .3 : k)).multiplyScalar(.95 + .05 * Math.sin(an * 17 + q * 3)); if (snow && q > 4) COL.lerp(wh, .8 * k); } else COL.copy(base); col.push(COL.r, COL.g, COL.b); } };
   for (let j = 0; j < rad.length - 1; j++) for (let i = 0; i < A0; i++) { const a = at(j, i), c = at(j, i + 1), d = at(j + 1, i), e = at(j + 1, i + 1); if (j) tri(a, c, d, j, i); tri(c, e, d, j, i); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g;
+}
+/* A hill you can walk up. It wears the same painted ground as the plain, so the roads run on without a seam */
+function torMesh(H) {
+  const L = War.torNow(), R1 = L.foot + 1.6, n = Math.ceil(R1 * 2 / .85), P = [], U = [], ix = []; for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const x = H.x - R1 + i / n * R1 * 2, z = H.y - R1 + j / n * R1 * 2, h = War.height(x, z); P.push(x, h > .02 ? h + .012 : -.12, z); U.push((x + PAD) / SPAN, 1 - (z + PAD) / SPAN); }
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, b = a + 1, c = a + n + 1, d = c + 1; if (Math.max(P[a * 3 + 1], P[b * 3 + 1], P[c * 3 + 1], P[d * 3 + 1]) < 0) continue; (i + j) % 2 ? ix.push(a, c, b, b, c, d) : ix.push(a, c, d, a, d, b); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(ix); g.computeVertexNormals(); return g;
 }
 /* The far range: jagged peaks with snow, all in one mesh */
 function range(b, r) { const isles = S.type === 'isles', M0 = isles ? 13 : 46;
@@ -46,7 +52,7 @@ function bridgeParts(b) {
   return o;
 }
 function terrain(b, r) { // everything above, for one land
-  const out = []; spans = S.map.includes(War.BRIDGE) ? War.bridges(S.type, S.seed) : []; hillG = []; for (const H of War.hills()) { const m = new THREE.Mesh(plateau(H, b, r), landM); m.keepMat = 1; hillG.push(m); out.push(m); }
+  const out = []; spans = S.map.includes(War.BRIDGE) ? War.bridges(S.type, S.seed) : []; hillG = []; if (S.gen > 3) for (const H of War.hills()) { const m = new THREE.Mesh(torMesh(H), isle.groundM); m.keepMat = 1; out.push(m); } else for (const H of War.hills()) { const m = new THREE.Mesh(plateau(H, b, r), landM); m.keepMat = 1; hillG.push(m); out.push(m); }
   out.push(rangeM = range(b, r)); if (S.map.includes(War.RIVER)) War.rivers(S.type, S.seed).forEach((p, i) => out.push(riverMesh(p, i * 2.3))); for (const s of spans) { const m = new THREE.Mesh(trimmed(bridgeParts(s)), wallM); m.position.set(s.x, 0, s.y); m.rotation.y = -s.a; out.push(m); } return out;
 }
 let hillG = [], rangeM = null;
@@ -78,7 +84,7 @@ function ringWall(w, l, c) {
   if (w > 3) for (let k = 0; k < 4; k++) { const a = k * 1.5708, x = Math.cos(a) * R, z = Math.sin(a) * R; o.push([box(.5, .42, 1.3), STONE1, x, 2.35, z, 0, -a], [box(.6, .12, 1.4), QU, x, 2.6, z, 0, -a], [box(.05, .8, .5), c, Math.cos(a) * (R + .3), 2.05, Math.sin(a) * (R + .3), 0, -a]); } return o;
 }
 function settlement(v, i, c, own) {
-  const l = v.l, ps = [...keepOf(l, c, own, i), ...ringWall(v.w, l, c)]; War.huts(i).forEach(([a, b], j) => ps.push(...shift(own === 3 ? ger(.92, c) : l > 2 ? townhouse(c, i * 5 + j + 2, j % 2 ? PLB : PLA) : cottage(c, i * 5 + j + 2, j % 2 ? PLB : PLA), a * T, b * T)));
+  const l = Math.max(1, v.l), ham = FORTS.isHam(v), ps = ham ? [] : [...keepOf(l, c, own, i), ...ringWall(v.l ? Math.min(3, v.w + 1) : 0, v.l + (v.l > 1 ? 1 : 0), c)]; /* no walls round a village */ if (!ham) War.huts(i).forEach(([a, b], j) => ps.push(...shift(own === 3 ? ger(.92, c) : l > 2 ? townhouse(c, i * 5 + j + 2, j % 2 ? PLB : PLA) : cottage(c, i * 5 + j + 2, j % 2 ? PLB : PLA), a * T, b * T)));
 for (const k in v.ft || {}) if (k !== 'port') ps.push(...feature(k, c, v)); return ps;
 }
 function townhouse(c, seed, wall) { const r = rnd(seed), h = 2.3 + r() * .4; return [[box(1.6, 1.1, 1.5), STONE1, 0, .55, 0], [box(1.78, h - 1.1, 1.68), wall, 0, 1.1 + (h - 1.1) / 2, 0], ...[-.8, -.27, .27, .8].map(x => [box(.09, h - 1.1, .06), TIM, x, 1.1 + (h - 1.1) / 2, .85]), [box(1.8, .1, .08), TIM, 0, 1.12, .85], [box(1.8, .1, .08), TIM, 0, h - .04, .85], ...shift(shingles(2.02, 1.35, 1.92, c, r), 0, 0, h), ...door(-.3, .76), ...pane(.42, .62, .76), ...pane(-.53, 1.72, .86), ...pane(.53, 1.72, .86), ...pane(.9, 1.7, 0, Math.PI / 2), [box(.32, 1.1, .32), QU2, .45, h + 1, -.4], ...bush(.95, 1, .26)]; }

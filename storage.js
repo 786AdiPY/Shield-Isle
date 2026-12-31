@@ -1,7 +1,7 @@
 /* Shield Isles. Storage: save files, progress, settings and world state */
 /* ---------- Saving: this device at once, then the player's own private record ---------- */
 let Pro = { v: 2, rev: 0, gems: 6, wins: 0, set: { type: 'dry', rivals: 2, diff: 1, emp: 0, cmd: 0, ally: false }, S: null, T: null }, cloud = null, ready = false, dirty = false, sending = false, lastSend = 0;
-const okS = s => s && s.v === 2 && Array.isArray(s.units) && [3136, 7056].includes(s.map?.length) && s.scouts && s.vil?.length && s.vil[0].l, okP = p => { if (!p || p.v !== 2 || !p.set) return false; if (p.S && !okS(p.S)) p.S = null; if (p.T && !(okS(p.T) && p.T.story)) p.T = null; p.set.emp ??= 0; return true; };
+const okS = s => s && s.v === 2 && Array.isArray(s.units) && [3136, 7056].includes(s.map?.length) && s.scouts && s.vil?.length && s.vil[0].l != null, okP = p => { if (!p || p.v !== 2 || !p.set) return false; if (p.S && !okS(p.S)) p.S = null; if (p.T && !(okS(p.T) && p.T.story)) p.T = null; p.set.emp ??= 0; return true; };
 const slim = (k, v) => k === 'gy' || k === 'w' && typeof v === 'number' && v > 9 ? undefined : typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 1000) / 1000 : v;
 { const p = mem.get('si-war', null); if (okP(p)) Pro = p; else Pro.gems = Math.max(6, mem.get('si-realm', null)?.gems | 0); }
 /* The story and the single war each keep their own place. The training arena is never saved. */

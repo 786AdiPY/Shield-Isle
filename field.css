@@ -1,8 +1,8 @@
 /* Commander HUD. Dark iron, warm ivory, muted bronze. Four things only: army, goal, formation, combat. Anything else appears when it is needed. */
 #hud{--iron:#23272c;--iron2:#343a41;--ivory:#f1e8d6;--dim:#c3baa7;--bronze:#b58b52;--rust:#a8432f;--moss:#7f9a5b;--steel:#8fa3b3;--edge:#54493a}
 .plan #fhud,.field #teams,.field #row,.field #sky,.plan #mini kbd{display:none!important}
-#fhud{position:absolute;inset:0;pointer-events:none;color:var(--ivory);font-family:'Alegreya Sans','Baloo 2',system-ui,sans-serif;font-weight:700}#fhud button{pointer-events:auto;color:var(--ivory);touch-action:none}#fhud svg{width:24px;height:24px;flex:none}#fhud [hidden]{display:none!important}
-#hud kbd{display:none;font:700 13px/1 'Alegreya Sans',system-ui,sans-serif;color:var(--dim);border:1px solid #6b6252;border-radius:4px;padding:1px 4px;white-space:nowrap}#fhud kbd::before{content:attr(data-k)}.pad #fhud kbd::before{content:attr(data-p)}@media(hover:hover) and (pointer:fine){#hud kbd{display:inline-block}}.pad #fhud kbd{display:inline-block}
+#fhud{position:absolute;inset:0;pointer-events:none;color:var(--ivory);font-family:var(--sans);font-weight:700}#fhud button{pointer-events:auto;color:var(--ivory);touch-action:none}#fhud svg{width:24px;height:24px;flex:none}#fhud [hidden]{display:none!important}
+#hud kbd{display:none;font:700 13px/1 var(--sans);color:var(--dim);border:1px solid #6b6252;border-radius:4px;padding:1px 4px;white-space:nowrap}#fhud kbd::before{content:attr(data-k)}.pad #fhud kbd::before{content:attr(data-p)}@media(hover:hover) and (pointer:fine){#hud kbd{display:inline-block}}.pad #fhud kbd{display:inline-block}
 #fhud .bar{height:5px;background:#0f1215;border-radius:3px;overflow:hidden;display:flex}#fhud .bar i{height:100%;background:var(--moss);transition:width .18s linear}#fhud .bar.wind i{background:var(--steel)}#fhud .bar.foe i{background:var(--rust)}
 /* Top left: the land (tap it for the map) and the army that marches with you. Top right: pause. */
 .field #mini{top:8px;left:8px;width:72px;height:72px}.field #mini canvas{width:72px;height:72px}#mini kbd{position:absolute;right:0;bottom:0;background:var(--iron)}
@@ -41,4 +41,4 @@ body.lab .field #hint,body.lab .field #banner{top:auto!important;bottom:218px}bo
 @media(min-width:980px){#fcmd button{flex-basis:52px}}
 @media(min-width:1080px){#fcmd button{flex-basis:60px}}
 @media(max-height:560px) and (min-width:660px){#fhud kbd{display:none!important}#fact button,#fact #athrow,#fact #acry{width:58px;height:58px;bottom:10px}#fact #ahit{right:12px;width:78px;height:78px;bottom:10px}#fact #ablock{right:98px}#fact #athrow{right:162px}#fact #acry{right:226px}#ftray{left:12px;right:290px;bottom:10px}#ftog{width:60px;height:60px}#fcmd{left:70px}#fcmd button{height:52px;flex-basis:45px;font-size:13px}#fme{left:12px;bottom:76px}#frally{left:12px;bottom:100px}#fprompt{bottom:84px}}
-.tag .mx{display:flex;align-items:center;gap:1px;font-weight:800}.tag .mx svg{width:19px;height:19px;background:#fffdf6;border-radius:6px;padding:1px}
+.tag .mx{display:flex;align-items:center;gap:1px;font-weight:800}.tag .mx svg{width:19px;height:19px;background:#f7edd6;border-radius:6px;padding:1px}
