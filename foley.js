@@ -26,6 +26,13 @@ function take(k, v, r = 1, at = 0, dull = 0, side = null) {
 const beat3 = (l, v = .5, r = 1) => l.forEach((at, i) => take('drum', v * (i % 2 ? .75 : 1), r, at)), knocks = (n, gap, v) => { for (let i = 0; i < n; i++) take(i % 3 === 2 ? 'knock' : 'mallet', v * vary(1, .25), vary(.95, .12), i * gap + Math.random() * .05); };
 const HERE = new Set(['order', 'buy', 'flag', 'learned', 'page', 'horn', 'rally', 'lost', 'win', 'lose']); // these are told to the player, not heard from a place
 const notes = (l, v, gap, up = 2) => l.forEach((n, i) => { const f = NOTE(own().root * up, n); tone(f, f, .7, 'sine', v, i * gap, .02); tone(f * 2, f * 2, .4, 'sine', v * .2, i * gap, .01); }), sc5 = (...i) => i.map(k => own().scale[k]);
+/* The war cry: a choir of men, drums and a horn in one recording, sounds/warcry.mp3. The music steps back for it. */
+let cryB = null; const cryLoad = async () => { if (cryB || cryLoad.on) return; cryLoad.on = 1; try { cryB = await decode('sounds/warcry.mp3'); } catch { cryLoad.on = 0; } };
+function cryOut() {
+  if (!cryB) { cryLoad(); take('crowd', .6, .92, .4); take('crowd', .4, 1.06, 1.65); beat3([.5, 1.12, 1.74], .6); SFX.rally(); return; }
+  let far = 0; if (hear) far = Math.max(0, Math.hypot(hear[0] - look.x, hear[1] - look.z) - 3); const n = ac.currentTime, b = ac.createBufferSource(), g = ac.createGain(); b.buffer = cryB; g.gain.value = .95 / (1 + far * far / 160); let o = b; if (far > 6) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = Math.max(700, 6000 - far * 150); b.connect(f); o = f; } o.connect(g).connect(bus); b.start(n);
+  if (!quiet && tunes && !far) { const v = tunes.gain; v.cancelScheduledValues(n); v.setTargetAtTime(.1, n, .12); v.setTargetAtTime(.55, n + 3, .7); }
+}
 const REAL = {
   // steel, wood and men
   hit: () => { take('iron', .3, 1.05); take('tink', .1, .9); if (Math.random() < .5) take('leather', .22); }, block: () => { take('knock', .5, .86); take('pat', .4); take('strap', .14); }, swing: () => { take('air', .26, 1.12); take('cloth', .2, 1.1, .03); }, die: () => { take('strap', .3, .9); take('thump', .55, .95, .12); take('cloth', .34, .8, .1); },
@@ -33,7 +40,7 @@ const REAL = {
   boom: () => { take('slam', .95, .72); take('plank', .6, .7, .04); take('taiko', .55, .8); take('leaf', .3, .7, .12); for (let i = 0; i < 4; i++) take('knock', .26, vary(.8, .2), .16 + i * .09); }, slam: () => { take('slam', .7, .85); take('thump', .5, .8); },
   // the duel
   whoosh: () => { take('air', .32, 1.25); take('cloth', .22, 1.15); }, whoosh2: () => { take('air', .5, .82); take('strap', .24, .85); }, clash: () => { take('iron', .5, .9); take('knock', .45, .8); take('tink', .14, .8, .02); }, parry: () => { take('clang', .5, 1.2); take('tink', .24, 1.1); take('knock', .3, .9); }, cut: () => { take('slice', .42, .85); take('pat', .6, .9, .02); take('cloth', .3, .8, .03); },
-  crowd: () => take('crowd', .42), shout: () => { take('crowd', .62, .92); take('crowd', .4, 1.06, .05); beat3([.05, .22, .39, .56], .5); }, drums2: () => beat3([0, .17, .34], .55), drums: () => beat3(Array.from({ length: 12 }, (_, i) => i * .14), .42, 1.05), dread: () => { take('taiko', .8, .62); take('taiko', .6, .55, .5); take('crowd', .3, .5, .1, 900); take('air', .3, .5, .2); },
+  warcry: () => cryOut(), crowd: () => take('crowd', .42), shout: () => { take('crowd', .62, .92); take('crowd', .4, 1.06, .05); beat3([.05, .22, .39, .56], .5); }, drums2: () => beat3([0, .17, .34], .55), drums: () => beat3(Array.from({ length: 12 }, (_, i) => i * .14), .42, 1.05), dread: () => { take('taiko', .8, .62); take('taiko', .6, .55, .5); take('crowd', .3, .5, .1, 900); take('air', .3, .5, .2); },
   // castle and camp
   gate: () => { take('gate', .7); for (let i = 0; i < 5; i++) take('chain', .1, .85, .1 + i * .34, 3500); take('plank', .7, .62, 2.3); take('thump', .5, .7, 2.32); }, build: () => { knocks(10, .19, .5); take('creak', .3, .9, .5); take('plank', .4, .8, 1.2); take('dirt', .4, .7, .3); take('dirt', .4, .8, 1.5); }, grow: () => { knocks(4, .2, .5); take('door', .3, 1, .9); }, anvil: () => { take('hammer', .34, .9); take('tink', .14, .7, .012); }, crackle: () => take('ember', .4),
   hop: () => { take('dirt', .4); take('cloth', .22, 1.1); }, blaze: () => { take('match', .6, .7); take('ember', .5, .85, .15); take('air', .3, .7); }, cast: () => { take('match', .34, 1.1); take('air', .24, 1.3); }, thunder: () => take('thunder', .75, .95),

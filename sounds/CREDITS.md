@@ -2,7 +2,7 @@
 
 Every recording here is in the public domain under CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). It may be used, changed and sold without permission and without naming anyone. The people below are named out of thanks.
 
-All sounds were cut, softened (rumble and harsh top taken off, the first spike rounded) and brought to one loudness for this game. `foley.mp3` holds the short sounds one after the other, `soundmap.js` says where each begins. The other files are background beds. The horns and the music are not recordings: the game makes them from plain tones.
+All sounds were cut, softened (rumble and harsh top taken off, the first spike rounded) and brought to one loudness for this game. `foley.mp3` holds the short sounds one after the other, `soundmap.js` says where each begins. The other files are background beds. The horns and the music are not recordings: the game makes them from plain tones. `warcry.mp3` was made for this game: the choir and the horn are synthesised, the drums and the shouting crowd come from the recordings below.
 
 ## Backgrounds, from Freesound
 

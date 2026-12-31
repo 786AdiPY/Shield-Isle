@@ -101,7 +101,8 @@ function hero(t, x, z, a, o) { // drawn in place of soldier(3, ...). False while
   if (H.armed > .5) { P9.rx = P9.rx * .8 - .02 - jog * .15; P9.re = Math.min(P9.re, -.45); P9.rz -= .05; P9.rw = .75 - jog * .5; P9.lx = P9.lx * .42 - .42; P9.ly = .3; P9.lz = .3; P9.le = -1.15; P9.sh = 0; }
   if (H.armed > .02 && H.armed < .98 && !F && !H.act && !cast9) { const q = Math.sin(H.armed * Math.PI); P9.rx = P9.rx * (1 - q) - .55 * q; P9.ry = .9 * q; P9.rz = P9.rz * (1 - q) + .75 * q; P9.re = P9.re * (1 - q) - 1.35 * q; P9.cy += .35 * q; }
   if (o.brace) put9({ lx: -1.25, ly: .15, lz: -.12, le: -1.0, sh: 1, cx: .16, cy: -.28, hy: .12, rx: -.35, rz: -.55, re: -1.25, rw: -.35, nx: .02, ny: .2, ...(!going ? { tl: -.62, kl: .75, tr: .28, kr: .5, sl: .1, sr: -.16 } : {}) }); if (o.brace && !H.shield) put9({ rx: -1.35, ry: .55, rz: .35, re: -1.1, rw: -1.1, lx: -1.2, lz: -.15, le: -1.1 });
-  if (o.cry > 0) put9({ rx: -2.85, rz: -.28, re: -.12, rw: .15, cx: -.16, nx: -.3, lz: .75, lx: -.2, le: -.7, sl: .24, sr: -.24 });
+  if (o.cry) { // the war cry: he draws himself together, then the weapon goes up, and higher still on each shout
+    const p = Math.max(0, o.cry - 1); put9(o.cry < 0 ? { rx: -.5, rz: -.2, re: -1.5, rw: .5, cx: .24, hx: .06, nx: .2, lz: .42, lx: .15, le: -1.25, sl: .2, sr: -.22, tl: -.3, kl: .5, tr: .12, kr: .42 } : { rx: -2.5 - p * .5, rz: -.36 + p * .14, re: -.62 + p * .56, rw: 1.55, cx: -.08 - p * .14, hx: -.02 - p * .04, nx: -.16 - p * .2, lz: .7 + p * .35, lx: -.25, le: -.95 + p * .4, sl: .22, sr: -.24, tl: -.16, kl: .14 - p * .1, tr: .16, kr: .12 - p * .08 }); }
   if (o.both) put9(BOTH9); if (o.bow) { if (o.bow === 2) put9(DRAW9); else if (!F && !H.act) put9({ lx: P9.lx * .5 - .12, lz: .2, le: -.42 }); }
   if (o.pike) put9({ ...PIKE9, ...(!going ? { tl: -.58, kl: .68, tr: .3, kr: .42, sl: .1, sr: -.16 } : {}) });
   if (o.aim && !(H.act?.k === 'throw')) put9({ ...CAST9, ...(!going ? CASTL : {}), ry: CAST9.ry + breathe * .02 });
