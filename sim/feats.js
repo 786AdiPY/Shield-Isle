@@ -1,4 +1,4 @@
-/* Shield Isles. Leader skills, the war cry and rest at a camp.
+/* Sword Isles. Leader skills, the war cry and rest at a camp.
    Every kingdom has its own cry and two skills. They open as the leader earns renown: one for every enemy his army beats, ten for a leader,
    eight for a village, fifteen for a duel. A skill is an order like any other, so rivals use the same ones.
    tm.ren renown, tm.fc seconds until each skill is ready, tm.fx what is at work right now, tm.fear how long his men stay shaken. */

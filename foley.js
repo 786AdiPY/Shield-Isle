@@ -1,4 +1,4 @@
-/* Shield Isles. The sounds themselves: soft, close recordings of real things. Wood, leather, cloth, coins, paper, iron, water, fire.
+/* Sword Isles. The sounds themselves: soft, close recordings of real things. Wood, leather, cloth, coins, paper, iron, water, fire.
    Every one of them is free to use without conditions (CC0). sounds/CREDITS.md names who recorded what.
 
    soundmap.js  where each sound sits in sounds/foley.mp3

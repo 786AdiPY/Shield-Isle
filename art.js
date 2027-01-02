@@ -1,4 +1,4 @@
-/* Shield Isles: renderer, quantized meshes, characters and weapons */
+/* Sword Isles: renderer, quantized meshes, characters and weapons */
 const $ = s => document.querySelector(s), { T, KIND, EMPIRES, COMMANDERS } = War; let { N, W } = War; // tiles a side and steps a side of the land in play, see fit()
 const TEAM = [...EMPIRES.map(e => ({ n: e.who, c: e.c })), { n: 'Locals', c: '#a07f52' }]; // the last one is the free villages
 const BIOME = [ // soft meadow palettes: spring, autumn, golden, highland
@@ -145,6 +145,7 @@ function sway9(o) {
 function soldier(k, t, x, z, a, o) { // t is an empire number
   if (k === 3 && hero(t, x, z, a, o)) return; // the commander has a body of his own: hero.js
   if (k < 3 && !o.duel && man9(k, t, x, z, a, o)) return; // so have swordsmen, spearmen and archers: men.js
+  if (k === 7 && ride9(t, x, z, a, o)) return; // and riders: riders.js
   const big9 = DRILL ? [1, 1, 1.27, 1, 1.12, 1.16, 1.27, 1.2][k] : 1, G0 = o.g || 0; A.compose(V.set(x, (o.y || 0) + G0, z), Q.setFromEuler(E.set(o.rx || 0, Math.PI / 2 - a, 0, 'YXZ')), V2.setScalar(big9 * (k === 3 ? 1.22 : k === 4 ? .85 : k === 5 ? 2.15 : 1))); E.order = 'XYZ'; M.copy(A); B.makeTranslation(x, .045 + G0, z); if (k === 5) B.scale(V.set(2, 1, 2)); if (k === 7) B.scale(V.set(1.7, 1, 1.7)); if (!o.rx && G0 >= 0) put(DISC, B, WHITE);
   if (k === 7) return rider(t, a, o);
   const c = o.flash ? HURT : teamCol[t], n = o.flash ? HURT : WHITE, bob = Math.abs(Math.cos(o.walk)) * .085 * o.run, sw = Math.sin(o.walk) * .85 * o.run; if (!o.rx) sway9(o);

@@ -1,4 +1,4 @@
-/* Shield Isles. Endless story: chapter after chapter with one ruler, until the captain falls. Each empire brings its own commander. */
+/* Sword Isles. Endless story: chapter after chapter with one ruler, until the captain falls. Each empire brings its own commander. */
 import { TYPES, rng, coastOf } from './world.js';
 import { EMPIRES, COMMANDERS } from './empires.js';
 import { LEVELS, create, spawn, squad, men, owns } from './state.js';

@@ -1,4 +1,4 @@
-/* Shield Isles. Terrain: mountain plateaus, the far range, rivers with real current, bridges, and the castles that grow on top. */
+/* Sword Isles. Terrain: mountain plateaus, the far range, rivers with real current, bridges, and the castles that grow on top. */
 /* ---------- How high things stand ---------- */
 let spans = [];
 function gy(x, z) { // ground under a pair of feet: up the mountain, down in the water, or on a bridge

@@ -1,4 +1,4 @@
-/* Shield Isles. The sound desk, the horns, and music in each empire's own scale, all made from plain tones.
+/* Sword Isles. The sound desk, the horns, and music in each empire's own scale, all made from plain tones.
    Weapons, footsteps, wind, water and the rest are recordings: see foley.js. The SFX table below stands in for them until they have loaded, or where they cannot. */
 let ac = null, mute = mem.get('si-mute', false), quiet = mem.get('si-quiet', false), tunes = null, mv = 0, lastS = {}, bus = null, noiseB = null, windG = null, rainG = null, voices = 0, soft = null;
 const NOTE = (root, semi) => root * Math.pow(2, semi / 12);

@@ -1,4 +1,4 @@
-/* Shield Isles. Empires and the commanders who led them. p holds multipliers used by the rules; wild villages have none. */
+/* Sword Isles. Empires and the commanders who led them. p holds multipliers used by the rules; wild villages have none. */
 const EMPIRES = [
   { id: 'rome', n: 'Rome', who: 'Romans', city: 'Roma', c: '#c8352f', d: 'Shield walls stop more', p: { block: .72 }, scale: [0, 2, 3, 5, 7, 8, 10], root: 196 },
   { id: 'byz', n: 'Byzantium', who: 'Byzantines', city: 'Constantinople', c: '#7c43c8', d: 'Greek fire: mages burn 25% hotter', p: { fire: 1.25 }, scale: [0, 1, 4, 5, 7, 8, 11], root: 175 },

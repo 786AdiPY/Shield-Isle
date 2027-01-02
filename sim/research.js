@@ -1,4 +1,4 @@
-/* Shield Isles. Research: everyone starts with swords and spears, the rest is bought once and works at once. */
+/* Sword Isles. Research: everyone starts with swords and spears, the rest is bought once and works at once. */
 const TECH = {
   bow: { n: 'Bowmaking', cost: 35, unit: 2, d: 'Unlocks Bows' },
   drill: { n: 'Drill yard', cost: 30, unit: 9, d: 'Unlocks the Squad of five' },
@@ -11,6 +11,7 @@ const TECH = {
   pots: { n: 'Fire pots', cost: 75, sea: 1, need: 'flag', d: 'Unlocks Bombard ships' },
   medic: { n: 'Field medicine', cost: 50, need: 'bow', p: { heal: 1.8 }, d: 'Troops heal 80% faster' },
   horse: { n: 'Horse breeding', cost: 65, unit: 7, need: 'drill', d: 'Unlocks Cavalry' },
+  heavy: { n: 'Heavy cavalry', cost: 70, need: 'horse', p: { bard: 1.25, lance: 1.25 }, d: 'Riders are a quarter tougher and hit harder' },
   roads: { n: 'Forced march', cost: 55, need: 'horse', p: { speed: 1.1 }, d: 'Your army moves 10% faster' }
 };
 const unlocks = {}; for (const k in TECH) if (TECH[k].unit != null) unlocks[TECH[k].unit] = k;

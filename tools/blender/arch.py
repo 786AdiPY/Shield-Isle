@@ -1,4 +1,4 @@
-"""The archer of Shield Isles, after his sheet: a riveted cone of steel with a curtain of gilt scales, a short red cloak, light plate over a
+"""The archer of Sword Isles, after his sheet: a riveted cone of steel with a curtain of gilt scales, a short red cloak, light plate over a
 red tunic, leather bracers and greaves, quiver on the back, a recurved bow."""
 S0=open('/home/claude/blend/men.py').read(); exec(S0[:S0.index("exec(open('/home/claude/blend/build.py')")])
 def coat(t,x): # the tunic: broad red panels with a gilt hem, ivory ones between

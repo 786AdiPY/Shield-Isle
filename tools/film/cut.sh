@@ -9,4 +9,4 @@ g gate "$day" "fade=t=in:s=0:n=5"
 g port "$day" "fade=t=in:s=0:n=5"
 g wall "$eve" "fade=t=in:s=0:n=7,fade=t=out:s=41:n=21"
 for s in cry gate port wall; do echo "file $s.cut.mp4"; done > list.txt
-ffmpeg -v error -y -f concat -i list.txt -i ../cry/score.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 256k -movflags +faststart -t 10 Shield-Isles-trailer.tmp.mp4 && mv Shield-Isles-trailer.tmp.mp4 Shield-Isles-trailer.mp4
+ffmpeg -v error -y -f concat -i list.txt -i ../cry/score.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 256k -movflags +faststart -t 10 Sword-Isles-trailer.tmp.mp4 && mv Sword-Isles-trailer.tmp.mp4 Sword-Isles-trailer.mp4

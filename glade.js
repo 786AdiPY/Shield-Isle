@@ -1,4 +1,4 @@
-/* Shield Isles. The storybook land: painted ground, leafy trees, grass, flowers, rocks, sky, hills and cottages. */
+/* Sword Isles. The storybook land: painted ground, leafy trees, grass, flowers, rocks, sky, hills and cottages. */
 const rnd = s => () => (s = (s * 16807) % 2147483647) / 2147483647, lin = c => new THREE.Color(c).convertSRGBToLinear();
 const mixc = (a, b, k) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString();
 const paper = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); return c; };

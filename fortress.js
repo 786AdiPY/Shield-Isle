@@ -1,4 +1,4 @@
-/* Shield Isles. Level 2, the Fortress: stone walls, round towers, bastions and the square keep, made on the same bench as
+/* Sword Isles. Level 2, the Fortress: stone walls, round towers, bastions and the square keep, made on the same bench as
    the Outpost's pieces in kit.js. Every name here has its collision shape under the same name in sim/fort.js. */
 (() => {
   const { STONE, OLD, WOOD, PLASTER, TILE, COBBLE, DIRT, METAL, CLOTH, STRAW, GLOWS, TILE2, PLANK, MOSS } = KIT.L, { gabled, deck, quoins, windowAt, doorAt, torchAt, banner, house, archShape, gilt, DK, GOLDEN } = KIT.TOOLS, P = KIT.PIECES, TAU = Math.PI * 2, PALE = '#fffaf0', SAND2 = '#efe1ca', LOW = 2.6, HIGH = 3.5;

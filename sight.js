@@ -1,4 +1,4 @@
-/* Shield Isles. What the commander sees, and what is left out because he cannot see it.
+/* Sword Isles. What the commander sees, and what is left out because he cannot see it.
 
    1. The camera moves first, then its view cone (FR) is cut, then everything else is drawn. So nothing is a frame late when you turn fast.
    2. Outside the cone: trees, rocks, men, villagers, castles (in quarters), ivy, grass, flowers and sparks are skipped.

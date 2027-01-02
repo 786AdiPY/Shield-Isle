@@ -1,4 +1,4 @@
-/* Shield Isles. Fortifications: the modular plan of an outpost, its collision shapes, the floors people walk on,
+/* Sword Isles. Fortifications: the modular plan of an outpost, its collision shapes, the floors people walk on,
    and the paths that lead up to them. Nothing here draws. kit.js holds the matching pictures, piece by piece.
 
    Measures. One module is 2 steps, the same as one map tile, and every piece snaps to it.

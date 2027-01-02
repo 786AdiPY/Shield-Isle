@@ -1,4 +1,4 @@
-/* Shield Isles. Enemy AI: recruiting, choosing targets, tactics. It gives the same orders a player can. */
+/* Sword Isles. Enemy AI: recruiting, choosing targets, tactics. It gives the same orders a player can. */
 import { DT, SQUAD, LINE, SHIELD, CHARGE, VOLLEY, BOT, rng, field, tileOf, steer } from './world.js';
 import { stance } from './battle.js';
 import { order, nearest } from './army.js';
@@ -35,7 +35,7 @@ function think(S, t) {
     let best = -1e9; A.aim = -1; const f0 = tileOf(...footing(S, me));
     if (!me.sea) for (const v of S.vil) {
       const foes = foesAt(v), far = field(S.map, tileOf(v.x, v.y + 2.6))[f0]; let s = -far * .8; if (far > 9998) continue;
-      if (v.o === t) { if (!foes) continue; s += 26 + (v.home === t ? 10 : 0) - Math.max(0, foes - by - at(S, t, v.i).length) * 4; } else { if (!foe(S, v.o, t)) continue; if (mq < foes * (1.15 + .11 * v.w) + 2 || !S.demo && (S.time < B.first || mineV.length >= mineAhead && !(S.time > B.peace && v.o && !S.teams[v.o].wild)) || !S.teams[v.o].wild && S.time < B.peace || !S.demo && v.home === 0 && v.o === 0 && S.time < B.home) continue; s += 24 + lv(v) * 2 + (mq - foes) * .8 + (S.teams[v.o].wild ? 4 : S.time > 240 ? 8 : 0); }
+      if (v.o === t) { if (!foes) continue; s += 26 + (v.home === t ? 10 : 0) - Math.max(0, foes - by - at(S, t, v.i).length) * 4; } else { if (!foe(S, v.o, t)) continue; if (mq < foes * (1.15 + .11 * v.w) + 2 || !S.demo && (S.time < B.first || mineV.length >= mineAhead && !(S.time > B.peace && v.o && !S.teams[v.o].wild)) || !S.teams[v.o].wild && S.time < B.peace || !S.demo && v.home === v.o && S.teams[v.o].human && S.time < B.home) continue; s += 24 + lv(v) * 2 + (mq - foes) * .8 + (S.teams[v.o].wild ? 4 : S.time > 240 ? 8 : 0); }
       if (v.i === A.last) s += 6; if (s > best) { best = s; A.aim = v.i; }
     }
     A.last = A.aim; const close = S.units.filter(u => foe(S, u.t, t) && D(u, me) < 13); let want = LINE; A.foe = 0;
@@ -52,7 +52,7 @@ function think(S, t) {
     A.stance = want;
   }
   // Nothing left to take on this island: look across the water
-  if (wet) { const reach = me.sea ? null : island(S.map, me.x, me.y), go = voyage(S, t, me, () => { if (A.aim >= 0 && S.vil[A.aim].o !== t || A.foe || A.flee || !S.demo && S.time < B.first) return null; const mq = squad(S, t).length; if (mq < 6) return null; let b = null, bs = -1e9; for (const v of S.vil) { if (!foe(S, v.o, t) || !dockOf(S, v) || island(S.map, v.x, v.y + 2.6) === reach) continue; const wild = S.teams[v.o].wild, foes = S.units.filter(u => foe(S, u.t, t) && D(u, v) < 8).length; if (mq < foes * (1.1 + .1 * v.w) + 1 || !S.demo && (mineV.length >= mineAhead && !(S.time > B.peace && !wild)) || !wild && S.time < B.peace || !S.demo && v.home === 0 && v.o === 0 && S.time < B.home) continue; const s = 20 - D(v, me) * .3 - foes + (wild ? 4 : 6) + rng(S) * 4; if (s > bs) { bs = s; b = v.i; } } return b; }); if (go) { for (const c of go.cmds || []) order(S, t, c); return { x: go.x, y: go.y, stance: go.stance ?? A.stance, hit: me.sea ? 0 : swing }; } }
+  if (wet) { const reach = me.sea ? null : island(S.map, me.x, me.y), go = voyage(S, t, me, () => { if (A.aim >= 0 && S.vil[A.aim].o !== t || A.foe || A.flee || !S.demo && S.time < B.first) return null; const mq = squad(S, t).length; if (mq < 6) return null; let b = null, bs = -1e9; for (const v of S.vil) { if (!foe(S, v.o, t) || !dockOf(S, v) || island(S.map, v.x, v.y + 2.6) === reach) continue; const wild = S.teams[v.o].wild, foes = S.units.filter(u => foe(S, u.t, t) && D(u, v) < 8).length; if (mq < foes * (1.1 + .1 * v.w) + 1 || !S.demo && (mineV.length >= mineAhead && !(S.time > B.peace && !wild)) || !wild && S.time < B.peace || !S.demo && v.home === v.o && S.teams[v.o].human && S.time < B.home) continue; const s = 20 - D(v, me) * .3 - foes + (wild ? 4 : 6) + rng(S) * 4; if (s > bs) { bs = s; b = v.i; } } return b; }); if (go) { for (const c of go.cmds || []) order(S, t, c); return { x: go.x, y: go.y, stance: go.stance ?? A.stance, hit: me.sea ? 0 : swing }; } }
   const v = A.aim >= 0 && !A.flee ? S.vil[A.aim] : nearest(S, me.x, me.y, t); let x = 0, y = 0; const go = (gx, gy, gh = 0) => { const d = head(S, me, gx, gy, gh); x = d[0]; y = d[1]; };
   if (A.stance === CHARGE && A.foe) go(A.ex, A.ey, A.eh); else if (A.stance === VOLLEY && A.foe && !A.flee) { } else if (v && Math.hypot(v.x - me.x, v.y + 2.6 - me.y) > 1.2) {
     go(v.x, v.y + 2.6); let far = 0, all = 0; for (const u of S.units) if (u.t === t && u.g < 0 && u.k !== 3) { all++; const d = Math.hypot(u.x - me.x, u.y - me.y); if (d > 7 && d < 40) far++; } if (all && far / all > .4 && !A.foe) { x *= .25; y *= .25; }

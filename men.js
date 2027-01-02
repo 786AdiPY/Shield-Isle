@@ -1,4 +1,4 @@
-/* Shield Isles. The men: one body, modelled and baked in Blender after the swordsman's sheet, dressed for each kingdom.
+/* Sword Isles. The men: one body, modelled and baked in Blender after the swordsman's sheet, dressed for each kingdom.
    Swordsmen are quick and carry the tapered shield, spearmen hold the line with the tall board and the long spear.
    They have the commander's bones, so his moves are theirs: once, when everything has loaded, he is taken through every move out of sight and each
    frame is written into a small texture (drill). The graphics card then poses hundreds of men from it, so a whole army costs a handful of draw calls.

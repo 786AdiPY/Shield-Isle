@@ -1,4 +1,4 @@
-/* Shield Isles. World Manager: the land, villages, distances, routes and approaches. */
+/* Sword Isles. World Manager: the land, villages, distances, routes and approaches. */
 import { nearest } from './army.js';
 import { capOf, rate } from './state.js';
 import { footing } from './fort.js';

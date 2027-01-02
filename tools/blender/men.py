@@ -1,4 +1,4 @@
-"""The swordsman of Shield Isles, after his own sheet: medium build, light plate, a gilded face guard, red and ivory cloth, a short cape.
+"""The swordsman of Sword Isles, after his own sheet: medium build, light plate, a gilded face guard, red and ivory cloth, a short cape.
 He has the commander's bones, so every move of the commander is his too."""
 import sys; sys.path.insert(0,'/home/claude/blend'); import lib; lib.DET=.36; lib.STEPK[0]=1.75
 from helms import *

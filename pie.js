@@ -1,4 +1,4 @@
-/* Shield Isles. The pie menu on the map, in the manner of Kando: bubbles around the place you picked.
+/* Sword Isles. The pie menu on the map, in the manner of Kando: bubbles around the place you picked.
    Click a bubble, or press, drag towards it and let go. While dragging, pausing on a bubble (or turning off) opens the next ring, so one stroke can run through two rings. */
 const PIE = document.createElement('div'); PIE.id = 'pie'; PIE.hidden = true; PIE.setAttribute('role', 'menu'); $('#hud').appendChild(PIE);
 PIE.innerHTML = '<svg class="lines" aria-hidden="true"><path class="wedge"/><path class="trail"/><path class="ray"/></svg><button class="up" aria-label="Back"></button><div class="kids"></div><button class="hub"></button>';

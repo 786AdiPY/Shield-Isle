@@ -1,4 +1,4 @@
-/* Shield Isles. Clan flags drawn in code, and a home hall in each empire's own style. */
+/* Sword Isles. Clan flags drawn in code, and a home hall in each empire's own style. */
 const FW = 256, FH = 160, INK = '#fdf3d0';
 const EMBLEM = [
   (c) => { // Rome: laurel wreath and SPQR

@@ -1,4 +1,4 @@
-/* Shield Isles. The village wheel: four choices, nothing else. Each one opens a short list. */
+/* Sword Isles. The village wheel: four choices, nothing else. Each one opens a short list. */
 ICON.gate = '<path d="M3 29V13a13 11 0 0126 0v16h-5V14a8 7.500 0 00-16 0v15z" fill="#e3c68c"/><path d="M10 28V13h2.500v15zM14.800 28V9h2.500v19zM19.600 28V13h2.500v15z" fill="#8fa0b8"/><path d="M8 15.500h16V18H8zM8 21h16v2.500H8z" fill="#62728c"/>';
 ICON.market = '<path d="M5 14h22v14H5z" fill="#a9683a"/><path d="M8 18h7v10H8zM18 18h6v5h-6z" fill="#5e3a22"/><path d="M4 5h24l2 9H2z" fill="#fff8e6"/><path d="M4 5h5l-1 9H2zM13 5h6l.500 9h-7zM23 5h5l2 9h-6z" fill="#d8433b"/>';
 ICON.yard = '<circle cx="16" cy="14" r="12" fill="#fff8e6"/><circle cx="16" cy="14" r="8" fill="#d8433b"/><circle cx="16" cy="14" r="3.500" fill="#e2ac3e"/><path d="M8 23l-4 8M24 23l4 8" stroke="#a9683a" stroke-width="3"/><path d="M16 14L29 3" stroke="#8a5532" stroke-width="2.500"/><path d="M26 2l5-1-1 5z" fill="#eef3fa"/>';

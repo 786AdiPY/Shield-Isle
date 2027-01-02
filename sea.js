@@ -1,4 +1,4 @@
-/* Shield Isles. The sea: coast and seabed, moving water, ships, ports, wakes, smoke, fire and sinking. Rules live in sim/navy.js. */
+/* Sword Isles. The sea: coast and seabed, moving water, ships, ports, wakes, smoke, fire and sinking. Rules live in sim/navy.js. */
 const WL = -.3, coastal = () => !!War.coastOf(S.type, S.seed); // WL: how high the water stands
 const bed = c => c > 2.4 ? 0 : c > 0 ? -.34 * Math.pow((2.4 - c) / 2.4, 1.5) : -.34 - Math.min(2.1, -c * .44);
 const wave = (x, z) => { const t = wind.value; return swellU.value * (Math.sin(x * .17 + t * .9) + .6 * Math.sin(z * .23 - t * 1.15) + .45 * Math.sin((x + z) * .34 + t * 1.8)); };

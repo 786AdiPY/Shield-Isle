@@ -1,4 +1,4 @@
-# Shield Isles: Level 1 Outpost kit
+# Sword Isles: Level 1 Outpost kit
 
 Everything the Level 1 Outpost is built from, as separate GLB files, exported from the same code that draws it in the game.
 

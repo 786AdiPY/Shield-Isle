@@ -1,4 +1,4 @@
-/* Shield Isles. Where each sound starts in sounds/foley.mp3 and how long it is. Written by the build, see sounds/CREDITS.md for who recorded them. MARK is a click at the start that shows how far a browser shifted the file. */
+/* Sword Isles. Where each sound starts in sounds/foley.mp3 and how long it is. Written by the build, see sounds/CREDITS.md for who recorded them. MARK is a click at the start that shows how far a browser shifted the file. */
 const MARK = .1, SHEET = {
   grass: [[0.5, 0.1409], [0.7509, 0.2273], [1.0882, 0.2161], [1.4143, 0.1455], [1.6698, 0.1455]],
   stone: [[1.9253, 0.1556], [2.1909, 0.1599], [2.4608, 0.144], [2.7148, 0.1444]],

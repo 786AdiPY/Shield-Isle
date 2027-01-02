@@ -1,4 +1,4 @@
-/* Shield Isles. Sky: the hour, the climate of each land and its weather. All of it follows from the seed and the clock, so every player sees the same. */
+/* Sword Isles. Sky: the hour, the climate of each land and its weather. All of it follows from the seed and the clock, so every player sees the same. */
 const DAY = 300, SPELL = 70; // seconds in a day, seconds a spell of weather lasts
 const WEATHER = {
   clear: { n: 'Clear sky', d: 'Nothing in the way.', bow: 1, fire: 1, range: 13, walk: 1 },

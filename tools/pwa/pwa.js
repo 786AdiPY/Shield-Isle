@@ -1,4 +1,4 @@
-/* Shield Isles. Installed as an app: offline files, the install button, updates, and a screen that stays awake while you play. */
+/* Sword Isles. Installed as an app: offline files, the install button, updates, and a screen that stays awake while you play. */
 (() => {
   const app = matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches || navigator.standalone, ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1, b = document.createElement('button'); let ask = null, next = null;
   b.className = 'alt'; b.id = 'install'; b.textContent = 'Install the game'; b.hidden = true; $('#test').before(b);

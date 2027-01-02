@@ -1,4 +1,4 @@
-"""The commander of Shield Isles, second build, after the detailed sheet: heroic proportions, heavy layered plates with broad gold borders,
+"""The commander of Sword Isles, second build, after the detailed sheet: heroic proportions, heavy layered plates with broad gold borders,
 a thick fur mantle with two lion clasps. t: what the game shows. x: what is only baked into the surface (engraving, rivets, stitches, lions)."""
 from lib import *
 import lib as lib9

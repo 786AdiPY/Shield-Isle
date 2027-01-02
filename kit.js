@@ -1,4 +1,4 @@
-/* Shield Isles. The building kit: painted materials and separate, reusable 3D pieces that snap to a 2-step module.
+/* Sword Isles. The building kit: painted materials and separate, reusable 3D pieces that snap to a 2-step module.
    Every piece is real geometry. The same pieces make the outpost in the game and the GLB files, and sim/fort.js holds
    the matching collision shapes under the same names. A new castle tier only needs new pieces here and a plan there. */
 const KIT = (() => {

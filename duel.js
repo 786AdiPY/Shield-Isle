@@ -1,4 +1,4 @@
-/* Shield Isles. The duel on screen: camera, guards, sword trails, and the hands that fight it.
+/* Sword Isles. The duel on screen: camera, guards, sword trails, and the hands that fight it.
    Left thumb: the guard (left, above, right) and stepping back. Right thumb: strike, heavy, shove, dodge. The rules are in sim/duel.js. */
 const DU = document.createElement('section'); DU.id = 'duel'; DU.hidden = true; $('#hud').appendChild(DU);
 const SEG = ['M-46-10A47 47 0 0 0-29 37', 'M-33-34A47 47 0 0 1 33-34', 'M46-10A47 47 0 0 1 29 37']; // left, above, right of the man you face
@@ -57,7 +57,7 @@ function duelEvent(e) { // true when it was one of ours
     case 'fury': snd('rally'); snd('shout'); shake = .3; shockwave(U.x, U.y, e.t, 6); shout(e.t); word(mine ? 'Fury!' : 'He burns with fury', 1, mine ? 'gold' : 'bad'); return true;
     case 'beaten': slowT = 1.25; snd('drums2'); word(mine ? 'Finish him' : 'On your knees', 1.2, mine ? 'gold' : 'bad'); return true;
     case 'finish': { const w = War.capOf(S, e.t); if (w) { trail(e.t, 1, true); burst(U.x, U.y, teamCol[colOf(e.who)], 18, 5, 1); snd('cut'); snd('crowd'); shake = .5; stopT = .12; } if (mine) Pro.duels = (Pro.duels || 0) + 1; } return true;
-    case 'dare': if (!S.demo) { snd('horn'); banner(`${cmdr(e.t)} calls you out`, 'Leader against leader. Refusing costs you morale', 'blade'); } return true;
+    case 'dare': if (e.who > 0) { if (!S.demo && e.t === 0) hint(`${cmdr(e.who)} has 11 seconds to answer`, 3); return true; } if (!S.demo) { snd('horn'); banner(`${cmdr(e.t)} calls you out`, 'Leader against leader. Refusing costs you morale', 'blade'); } return true;
     case 'refused': if (mine) { snd('lost'); hint('You turned the duel down. Your men mutter', 2.4); } return true;
   } return false;
 }

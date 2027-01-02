@@ -1,4 +1,4 @@
-/* Shield Isles. The pie menu: dark glass bubbles, one gold highlight */
+/* Sword Isles. The pie menu: dark glass bubbles, one gold highlight */
 #pie{position:absolute;inset:0;pointer-events:auto;touch-action:none;cursor:pointer;color:#fff;background:radial-gradient(circle at var(--x) var(--y),#150e08b8 0,#150e088f 170px,#150e0833 330px,#150e0814 100%);animation:pfade .16s ease-out;z-index:5}
 @keyframes pfade{from{opacity:0}}
 #pie *{touch-action:none}#pie>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}

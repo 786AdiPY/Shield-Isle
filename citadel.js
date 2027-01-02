@@ -1,4 +1,4 @@
-/* Shield Isles. Level 3, the Citadel: an eight-sided outer ring, a raised inner court behind its own wall and gate, and a
+/* Sword Isles. Level 3, the Citadel: an eight-sided outer ring, a raised inner court behind its own wall and gate, and a
    keep of four storeys. Straight walls, stairs and most houses are the Fortress's own pieces; what is new stands here. */
 (() => {
   const { STONE, OLD, WOOD, PLASTER, TILE, COBBLE, DIRT, GRASSY, METAL, CLOTH, STRAW, GLOWS, PLANK, MOSS, SLATE, IRONED, CARVED } = KIT.L, { hipped, gabled, quoins, windowAt, doorAt, torchAt, banner, house, gilt, DK, GOLDEN, skin, merlon, shell, battlement, barrel, spire, pennant, segs, way, rounded, gateOf, PALE, SAND2, pick, chimney } = KIT.TOOLS, P = KIT.PIECES, TAU = Math.PI * 2, LOW = 2.6, HIGH = 3.5, Q = Math.SQRT1_2;

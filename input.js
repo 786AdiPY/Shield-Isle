@@ -1,4 +1,4 @@
-/* Shield Isles. Input: touch, mouse, keyboard, controller */
+/* Sword Isles. Input: touch, mouse, keyboard, controller */
 /* The thumbstick belongs to fingers. With a mouse, dragging anywhere looks around and the keys walk.
    Thumbstick when close, drag and pinch when looking at the whole land, tap a village in both */
 let mouse = false; const cv = $('#gl'), st = $('#stick'), pts = new Map(); let pid = null, eye = null, ox = 0, oy = 0, t0 = 0, moved = 0, pinch = 0;

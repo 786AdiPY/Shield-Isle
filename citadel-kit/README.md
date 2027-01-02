@@ -1,4 +1,4 @@
-# Shield Isles: Level 3 Citadel kit
+# Sword Isles: Level 3 Citadel kit
 
 Everything the Level 3 Citadel is built from, as separate GLB files, exported from the same code that draws it in the game.
 

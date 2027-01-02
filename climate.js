@@ -1,4 +1,4 @@
-/* Shield Isles. Climate: paints the hour and the weather that sim/sky.js decides. Light, sky colours, stars, moon, rain, snow, sand, leaves, fireflies, torches. */
+/* Sword Isles. Climate: paints the hour and the weather that sim/sky.js decides. Light, sky colours, stars, moon, rain, snow, sand, leaves, fireflies, torches. */
 ICON.sun = '<circle cx="16" cy="16" r="7" fill="#e2ac3e"/><g stroke="#e2ac3e" stroke-width="3" stroke-linecap="round"><path d="M16 2v4M16 26v4M2 16h4M26 16h4M6 6l3 3M23 23l3 3M26 6l-3 3M9 23l-3 3"/></g>';
 ICON.moon = '<path d="M21 3a13 13 0 100 26A15 15 0 0121 3z" fill="#fff3c4"/><path d="M26 8l1 2.500 2.500 1-2.500 1-1 2.500-1-2.500-2.500-1 2.500-1z" fill="#fff"/>';
 ICON.dawn = '<path d="M7 21a9 9 0 0118 0z" fill="#ffb35c"/><path d="M2 24h28M6 28h20" stroke="#ffd9a0" stroke-width="2.500" stroke-linecap="round"/><path d="M16 4v5M5 9l3 3M27 9l-3 3" stroke="#ffb35c" stroke-width="2.800" stroke-linecap="round"/>';

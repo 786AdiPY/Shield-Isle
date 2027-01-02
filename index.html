@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Shield Isles</title>
+<title>Sword Isles</title>
 <meta name="claude:search" content="A mobile real-time strategy game in a storybook land of rivers, mountains and island seas. Lead one of eight historic kingdoms (Rome, Byzantium, Ottomans, Mongols, Mauryas, Greece, China, Japan) from behind your leader's shoulder: strike, duel, hold formations, set camps, storm castles. Naval warfare with ports, transports, warships, rams, fire pots and landings on enemy shores. Endless story mode, quick battles, research and a training arena. Also known as a shield wall game, RTS or village building war game.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <style>
@@ -54,9 +54,10 @@ claude-share{position:absolute;top:10px;right:10px}
 </style>
 <section id="menu">
   <claude-share hidden></claude-share>
-  <header><h1>Shield<br>Isles</h1><p>Build. March. Hold the wall.</p></header>
-  <div id="home"><button class="go" id="play" disabled>Loading…</button><div class="two"><button class="alt" id="war">Quick battle</button><button class="alt" id="fresh" hidden>New battle</button></div><button class="alt" id="newstory" hidden>New story</button><button class="alt dev" id="test">Training arena</button><span id="medals" hidden></span><span id="saved">Saved on this device</span></div>
+  <header><h1>Sword<br>Isles</h1><p>Build. March. Hold the wall.</p></header>
+  <div id="home"><button class="go" id="play" disabled>Loading…</button><div class="two"><button class="alt" id="war">Quick battle</button><button class="alt" id="fresh" hidden>New battle</button></div><button class="alt" id="newstory" hidden>New story</button><button class="alt" id="wifi" hidden>Play on this Wi-Fi</button><button class="alt dev" id="test">Training arena</button><span id="medals" hidden></span><span id="saved">Saved on this device</span></div>
 </section>
+<section id="lan" hidden></section>
 <section id="setup" hidden><div>
   <h2>Quick battle</h2><h3>Your empire</h3><div id="elist"></div><p id="eword"></p><h3 class="war">Map</h3><div id="mlist" class="war"></div>
   <h3 id="seedhead">World seed</h3><div id="seedrow"><canvas width="210" height="122" aria-hidden="true"></canvas><div><span><input id="seed" type="text" maxlength="24" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="World seed"><button id="dice" aria-label="Another seed"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="5" width="22" height="22" rx="6" fill="#24190f"/><g fill="#f7edd6"><circle cx="11" cy="11" r="2.400"/><circle cx="21" cy="11" r="2.400"/><circle cx="16" cy="16" r="2.400"/><circle cx="11" cy="21" r="2.400"/><circle cx="21" cy="21" r="2.400"/></g></svg></button></span><small id="seedword"></small></div></div>
@@ -207,6 +208,7 @@ body.lab #teams,body.lab #mini{display:none}#lab-arena{position:absolute;left:8p
 <script defer src="gait.js"></script>
 <script defer src="hero.js"></script>
 <script defer src="men.js"></script>
+<script defer src="riders.js"></script>
 <script defer src="terrain.js"></script>
 <script defer src="sea.js"></script>
 <script defer src="climate.js"></script>
@@ -226,6 +228,7 @@ body.lab #teams,body.lab #mini{display:none}#lab-arena{position:absolute;left:8p
 <script defer src="win.js"></script>
 <script defer src="study.js"></script>
 <script defer src="arena.js"></script>
+<script defer src="lan.js"></script>
 <script defer src="input.js"></script>
 </body>
 </html>

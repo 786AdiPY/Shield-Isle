@@ -1,4 +1,4 @@
-/* Shield Isles. Outposts and Fortresses on the land: takes a plan from sim/fort.js, sets out the pieces from kit.js, and draws every outpost
+/* Sword Isles. Outposts and Fortresses on the land: takes a plan from sim/fort.js, sets out the pieces from kit.js, and draws every outpost
    on the map together. One draw for all walls and houses, one for banners, one for leaves, one for the yard, one for the water. */
 const FORTS = (() => {
   /* What belongs to each plan besides its pieces: size of the painted yard, the moat's course, and where fire burns.

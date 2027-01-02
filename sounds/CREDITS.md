@@ -1,4 +1,4 @@
-# Sounds in Shield Isles
+# Sounds in Sword Isles
 
 Every recording here is in the public domain under CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). It may be used, changed and sold without permission and without naming anyone. The people below are named out of thanks.
 

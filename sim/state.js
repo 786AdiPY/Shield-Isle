@@ -1,4 +1,4 @@
-/* Shield Isles. Game State Manager: one plain JSON state. Ownership, economy, troops, outcomes, one step at a time. */
+/* Sword Isles. Game State Manager: one plain JSON state. Ownership, economy, troops, outcomes, one step at a time. */
 import { uphill, torNow, climb, onRoad, sizeOf, SEA, SAND, use, coast, coastOf, island, hasSea, seaMap, berth, beach, hillsAt, T, W, DT, WOOD, LINE, SHIELD, CHARGE, REACH, KIND, NAMES, CLIFF, HILL, HILLS, hills, height, RIVER, BRIDGE, rivers, bridges, rng, spots, land, tileOf, steer, N, SQUAD, PEACE, BOT, TYPES, GRASS, ROCK, HOUSE, huts, plan, solid, trail } from './world.js';
 import { works, gates, fort, forts, zone, built, perched, tierOf, TIERS, SHAPE, OUTPOST, placed, postAt, yardAt, gateAt, fortOut, fortIn, way, head, sight, inside, collide, tough, PLANS, FORTRESS, CITADEL, topAt } from './fort.js';
 import { Story } from './story.js';
@@ -80,9 +80,9 @@ function turnOf(S, intents) {
   for (const u of units) { const w = drift.get(u) || drift.set(u, [0, 0]).get(u); w[0] = w[0] * .75 + (u.x - u.px) * .25; w[1] = w[1] * .75 + (u.y - u.py) * .25; u.px = u.x; u.py = u.y; u.pa = u.a; }
   const caps = teams.map((tm, t) => (S.all || units).find(u => u.id === tm.cap && !(bt && !u.sea && !units.includes(u))));
   const hands = {}; if (S.dare && ((S.dare.t -= DT) <= 0 || S.duel || !capOf(S, S.dare.by))) S.dare = null;
-  aim(S); if (!S.demo && !S.arena && !bt && !S.march && caps[0] && !intents[0]?.hold) enter(S, caps[0]);
+  aim(S); if (!S.demo && !S.arena && !S.lan && !bt && !S.march && caps[0] && !intents[0]?.hold) enter(S, caps[0]);
   teams.forEach((tm, t) => {
-    if (tm.wild || tm.out || bt && !tm.human && !caps[t]) return; let I = tm.human ? intents[t] || {} : think(S, t); const me = caps[t]; if (t === 0 && S.march && me) I = marching(S, me, I); for (const c of I.cmds || []) { const no = order(S, t, c); S.ev.push({ e: no ? 'no' : 'ok', t, c, no }); }
+    if (tm.wild || tm.out || bt && !tm.human && !caps[t]) return; let I = tm.human ? intents[t] || {} : think(S, t); const me = caps[t]; if (t === 0 && S.march && me) I = marching(S, me, I); if (S.lan && t === 0) S.lan.sent = I; for (const c of I.cmds || []) { const no = order(S, t, c); S.ev.push({ e: no ? 'no' : 'ok', t, c, no }); }
     tm.mark = tm.human && me && Array.isArray(I?.aim) ? I.aim : null; tm.manual = tm.human && I?.manual ? 1 : 0; /* manual: the player calls every shot, troops only shoot by themselves at whoever comes close */ tm.back = Math.max(0, (tm.back || 0) - DT); if (tm.focus && !(S.all || units).some(u => u.id === tm.focus && u.hp > 0) && !S.ships?.some(s => s.id === tm.focus && !(s.sink > 0))) tm.focus = null; tm.rest = Math.max(0, tm.rest - DT); tm.rally = Math.max(0, tm.rally - DT); tm.call = Math.max(0, tm.call - DT);
     if (!me) { if (!tm.human && !bt) (S.fallen ||= []).push([t, teams.length - 1]); return; }
     if (S.duel && (t === S.duel.a || t === S.duel.b)) { hands[t] = tm.human && I.duel ? I.duel : tm.human ? { light: I.hit } : mind(S, t); return; } slumber(S, t, me, I);
@@ -115,7 +115,7 @@ function turnOf(S, intents) {
   if (!bt) for (const v of S.vil) { if (v.alarm > 0) { v.gt = 9; continue; } if ((v.gt = (v.gt ?? 5) - DT) <= 0) { v.gt = v.fresh > 0 ? 1.2 : 9; if (guards(S, v).length < guardList(v).length) guard(S, v); else v.fresh = 0; } if (v.w < v.l - 1 && (v.fix = (v.fix || 0) + DT) > 20) { v.fix = 0; v.w++; S.ev.push({ e: 'mend', t: v.o, v: v.i }); } }
   // Camps: slow healing and fresh javelins, gone once everyone has left
   for (const c of S.camps) for (const u of U) if (u.t === c.o && Math.hypot(u.x - c.x, u.y - c.y) < 5) { u.am = 6; if (u.hurt > 6) u.hp = Math.min(u.mx, u.hp + 2 * DT * perk(teams[u.t], 'heal')); }
-  S.units = S.units.filter(u => !u.gone).concat(away.filter(u => !u.gone)); if (S.fallen) { for (const [t, by] of S.fallen) { if (t === 0 && !S.demo && !S.arena) { S.lost = 1; S.victor = by; } else if (!teams[t].out && !S.arena) conquer(S, t, by); } S.fallen = null; } S.camps = S.camps.filter(c => S.units.some(u => u.g === c.i));
+  S.units = S.units.filter(u => !u.gone).concat(away.filter(u => !u.gone)); if (S.fallen) { for (const [t, by] of S.fallen) { if (t === 0 && !S.demo && !S.arena && !S.lan) { S.lost = 1; S.victor = by; } else if (!teams[t].out && !S.arena) conquer(S, t, by); } S.fallen = null; } S.camps = S.camps.filter(c => S.units.some(u => u.g === c.i));
   if (bt && S.battle) { const me = capOf(S, 0); if (!foe(S, S.vil[bt.v].o, 0)) resolve(S, 'won'); else if (me && Math.hypot(me.x - bt.x, me.y - bt.y) > FIELD - 2) resolve(S, 'withdrew'); return; }
   teams.forEach((tm, t) => { if (tm.lab) { tm.tech[tm.lab.k] = 1; tm.lab = null; } }); // older saves could be halfway through a study
   teams.forEach((tm, t) => { if (!tm.wild && !tm.out) tm.gold += rate(S, t) * DT * (tm.human ? 1 : S.demo ? 1 : bot(S).income) * perk(tm, 'gold'); });

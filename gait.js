@@ -1,4 +1,4 @@
-/* Shield Isles. How the commander walks. The walk and the run are captured from a real person (Mixamo clips "Walking" and "Running", taken from the
+/* Sword Isles. How the commander walks. The walk and the run are captured from a real person (Mixamo clips "Walking" and "Running", taken from the
    three.js sample character) and fitted to his joints. The clips give the motion of the body and the roll of the foot; where each foot goes is decided here:
 
    a foot that is down stays exactly where it landed, however he turns, and a foot in the air travels to where the body is about to be

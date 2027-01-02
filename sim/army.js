@@ -1,4 +1,4 @@
-/* Shield Isles. Army Controller: every order a side can give, marching, scouting, captain recovery. */
+/* Sword Isles. Army Controller: every order a side can give, marching, scouting, captain recovery. */
 import { sea, ferry, rallyAt, trek } from './navy.js';
 import { berth, hasSea, island, N, T, SQUAD, LINE, KIND, W, solid, tileOf, field, plan } from './world.js';
 import { footing, fort, zone, inside, way, perched } from './fort.js';
@@ -61,7 +61,7 @@ function order(S, t, c) {
     const R = TECH[c.k]; if (!R || tm.tech[c.k]) return 'Already known'; if (R.need && !tm.tech[R.need]) return `Needs ${TECH[R.need].n}`; if (tm.gold < R.cost) return 'Not enough coins'; tm.gold -= R.cost; tm.tech[c.k] = 1; S.ev.push({ e: 'learned', t, k: c.k }); return '';
   }
   if (c.c === 'pact') { // ask a rival to join your side
-    const o = S.teams[c.who]; if (!o || o.wild || o.out) return 'They are out of the war'; if (!foe(S, t, c.who)) return 'Already allied'; if (S.battle) return 'Finish the battle first'; if (S.teams.some((q, i) => i !== t && !q.wild && !q.out && q.side === tm.side)) return 'One ally is the most you can have';
+    const o = S.teams[c.who]; if (!o || o.wild || o.out) return 'They are out of the war'; if (!foe(S, t, c.who)) return 'Already allied'; if (o.human) return 'That is a player. Settle it across the table'; if (S.battle) return 'Finish the battle first'; if (S.teams.some((q, i) => i !== t && !q.wild && !q.out && q.side === tm.side)) return 'One ally is the most you can have';
     if (!S.teams.some((q, i) => i !== t && i !== c.who && !q.wild && !q.out)) return 'Nobody would be left to fight'; if (S.time < (o.grudge || 0)) return 'They have not forgiven you yet'; if (owns(S, t).length * 2 < owns(S, c.who).length) return 'They want a stronger partner. Hold more villages.'; if (tm.gold < 60) return 'A pact needs a gift of 60 coins';
     tm.gold -= 60; o.gold += 60; o.side = tm.side; for (const u of S.units) if (u.g >= 0 && u.g < 100 && S.vil[u.g].o !== u.t && !foe(S, u.t, S.vil[u.g].o)) u.g = -1; S.ev.push({ e: 'pact', t, who: c.who }); return '';
   }
@@ -69,19 +69,20 @@ function order(S, t, c) {
   if (c.c === 'join') { const o = S.teams[c.who]; if (!o || c.who === t || o.wild || foe(S, t, c.who)) return 'Only an ally marches with you'; o.join = c.on ? t : null; S.ev.push({ e: 'join', t, who: c.who, on: c.on }); return ''; }
   if (c.c === 'launch') {
     if (!foe(S, v.o, t)) return 'That village is on your side'; // gather the chosen garrisons and march to one side of the settlement
-    const me = capOf(S, t); if (!me) return 'Captain is down'; if (me.sea) return 'Land first'; const p = plan(S, v.i).find(p => p.side === c.side); if (!p || !p.ok) return 'That side is blocked';
+    const me = capOf(S, t); if (!me) return 'Captain is down'; if (me.sea) return 'Land first'; const p = plan(S, v.i).find(p => p.side === c.side); if (t === 0 && (!p || !p.ok)) return 'That side is blocked';
     let left = lead(S, t) - crewed(S, t).length; for (const k in c.from) { const g = at(S, t, +k), n = Math.min(c.from[k], g.length, left); left -= n; g.slice(g.length - n).forEach(u => u.g = -1); }
-    if (squad(S, t).length < 1) return 'Pick some troops first'; S.march = { v: v.i, side: c.side, path: p.path, i: 0 }; S.goal = v.i; tm.stance = LINE; tm.hold = null; S.ev.push({ e: 'launch', t, v: v.i, n: squad(S, t).length }); return '';
+    if (squad(S, t).length < 1) return 'Pick some troops first'; if (t === 0) { S.march = { v: v.i, side: c.side, path: p.path, i: 0 }; S.goal = v.i; } tm.stance = LINE; tm.hold = null; S.ev.push({ e: 'launch', t, v: v.i, n: squad(S, t).length }); return '';
   }
   if (c.c === 'feat') return feat(S, t, c.i | 0); if (c.c === 'rest') return rest(S, t); if (c.c === 'feast') return feast(S, t);
-  if (c.c === 'refuse') { if (!S.dare) return ''; S.dare = null; cheer(tm, -12); S.ev.push({ e: 'refused', t }); return ''; }
+  if (c.c === 'refuse') { if (!S.dare || (S.dare.who ?? 0) !== t) return ''; S.dare = null; cheer(tm, -12); S.ev.push({ e: 'refused', t }); return ''; }
   if (c.c === 'yield') { if (!S.duel || S.duel.ph === 'end') return ''; cheer(tm, -30); stop(S, 1, t); return ''; }
   if (c.c === 'rally') { // the commander's call: harder, faster, and a second wind
     const me = capOf(S, t); if (!me) return 'Captain is down'; if (S.duel && (S.duel.a === t || S.duel.b === t)) return 'Not in a duel'; if (tm.call > 0) return `War cry is ready in ${Math.ceil(tm.call)}s`; tm.rally = 10; tm.call = 55; cheer(tm, 25); if (!me.sea) scare(S, t, me, 9, 6); for (const u of S.units) if (u.t === t && u.g < 0 && Math.hypot(u.x - me.x, u.y - me.y) < 14) u.hp = Math.min(u.mx, u.hp + u.mx * .25); S.ev.push({ e: 'rally', t, x: me.x, y: me.y }); return '';
   }
   if (c.c === 'hold') { const me = capOf(S, t); if (!me) return 'Captain is down'; if (S.duel) return 'The armies are watching the duel'; if (tm.hold) tm.hold = null; else { if (!squad(S, t).length) return 'No troops with you'; { const s = me.sea && S.ships.find(s => s.id === me.sea); tm.hold = s ? { sea: 1, x: s.x, y: s.y, a: s.a } : { ax: me.x, ay: me.y, af: tm.af }; tm.back = 0; tm.focus = null; } if (tm.stance === 2) tm.stance = LINE; } S.ev.push({ e: 'hold', t, on: !!tm.hold }); return ''; }
   if (c.c === 'duel') { // leader against leader, winner takes everything
-    const me = capOf(S, t); if (!me) return 'Captain is down'; if (me.sea) return 'Not from a ship'; if (S.duel) return 'You are already fighting'; const o = rivalNear(S, t); if (!o) return 'No enemy leader close enough'; if (o.hp < o.mx * .4) return `${COMMANDERS[S.teams[o.t].cmd].n} is too hurt to accept`;
+    const me = capOf(S, t); if (!me) return 'Captain is down'; if (me.sea) return 'Not from a ship'; if (S.duel) return S.lan ? 'Two leaders are fighting already' : 'You are already fighting'; const o = S.dare && S.dare.who === t ? capOf(S, S.dare.by) : rivalNear(S, t); if (!o) return 'No enemy leader close enough'; if (o.hp < o.mx * .4) return `${COMMANDERS[S.teams[o.t].cmd].n} is too hurt to accept`;
+    if (S.lan && S.teams[o.t].human && !(S.dare && S.dare.who === t)) { if (S.dare) return 'A challenge is waiting for its answer'; S.dare = { by: t, t: 11, who: o.t }; S.ev.push({ e: 'dare', t, who: o.t }); return ''; } // a player is asked first
     begin(S, t, o.t); return '';
   }
   if (c.c === 'muster') { // recruit without leaving the field: the closest village with room trains them
@@ -104,7 +105,7 @@ function mark(S, t, me, a) {
   const l = me.sea ? S.ships.filter(s => !(s.sink > 0) && foe(S, s.t, t)).map(s => [s, score(s, [2, 3, 5, 9][s.k], 42)]) : S.units.filter(u => !u.sea && u.hp > 0 && foe(S, u.t, t)).map(u => [u, score(u, [0, 0, 1, 7, 6, 6, 4, 2][u.k], 24)]); for (const [o, q] of l) if (q + (o.id === now ? .1 : 0) > bs) { bs = q; b = o; } return b;
 }
 const rivalNear = (S, t) => { const me = capOf(S, t); return me && !me.sea ? S.units.filter(u => u.k === 3 && !u.sea && u.t !== t && foe(S, u.t, t) && Math.hypot(u.x - me.x, u.y - me.y) < 16).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0] : null; };
-const known = (S, i) => S.seen[i] != null && S.time - S.seen[i] < 75, defenders = (S, v) => S.units.filter(u => u.t === v.o && (u.g === v.i || Math.hypot(u.x - v.x, u.y - v.y) < 8));
+const known = (S, i) => !!S.lan || S.seen[i] != null && S.time - S.seen[i] < 75, defenders = (S, v) => S.units.filter(u => u.t === v.o && (u.g === v.i || Math.hypot(u.x - v.x, u.y - v.y) < 8));
 
 const nearest = (S, x, y, t) => owns(S, t).reduce((a, v) => { const d = Math.hypot(v.x - x, v.y - y) + (hasSea(S.map) && island(S.map, v.x, v.y + 2.6) !== island(S.map, x, y) ? 500 : 0); return !a || d < a[1] ? [v, d] : a; }, null)?.[0];
 function revive(S, t) { // back on the spot, squad doubled

@@ -19,9 +19,9 @@ async def main():
       last=0; ims=[]
       for t in arg.split(','):
         f=round(float(t)*30); t0=time.time(); await g.evaluate(f"SHOOT({last},{f})"); last=f+1; ims.append(Image.open(io.BytesIO(await snap()))); print(t,round(time.time()-t0,1),'s',flush=True)
-      n=2 if len(ims)>1 else 1; s=Image.new('RGB',(W*n,H*((len(ims)+n-1)//n))); [s.paste(i,(W*(k%n),H*(k//n))) for k,i in enumerate(ims)]; s.save(f'/tmp/f_{sc}.jpg',quality=88)
+      n=len(ims) if H>W else 2 if len(ims)>1 else 1; s=Image.new('RGB',(W*n,H*((len(ims)+n-1)//n))); [s.paste(i,(W*(k%n),H*(k//n))) for k,i in enumerate(ims)]; s.save(f'/tmp/f_{sc}.jpg',quality=88)
     else:
-      N=int(arg); out=f'/home/claude/film/{sc}.raw.mp4'; tmp=out.replace('.raw','.part'); ff=subprocess.Popen(['ffmpeg','-v','error','-y','-f','image2pipe','-framerate','30','-c:v','mjpeg','-i','-','-c:v','libx264','-crf','12','-preset','fast','-pix_fmt','yuv420p',tmp],stdin=subprocess.PIPE); t0=time.time()
+      N=int(arg); out=f'/home/claude/film/{sc}{"_tall" if H>W else ""}.raw.mp4'; tmp=out.replace('.raw','.part'); ff=subprocess.Popen(['ffmpeg','-v','error','-y','-f','image2pipe','-framerate','30','-c:v','mjpeg','-i','-','-c:v','libx264','-crf','12','-preset','fast','-pix_fmt','yuv420p',tmp],stdin=subprocess.PIPE); t0=time.time()
       for i in range(N):
         await g.evaluate(f"SHOOT({i},{i})"); ff.stdin.write(await snap())
         if i%15==0: print(i,round(time.time()-t0),flush=True)

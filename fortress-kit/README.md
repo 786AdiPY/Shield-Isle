@@ -1,4 +1,4 @@
-# Shield Isles: Level 2 Fortress kit
+# Sword Isles: Level 2 Fortress kit
 
 Everything the Level 2 Fortress is built from, as separate GLB files, exported from the same code that draws it in the game.
 

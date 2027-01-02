@@ -1,4 +1,4 @@
-/* Shield Isles. Training arena: a sandbox for testing every part of the game on its own. Nothing here is saved. */
+/* Sword Isles. Training arena: a sandbox for testing every part of the game on its own. Nothing here is saved. */
 const dev = { speed: 1, lod: 'auto', cull: true, wire: false, tab: 'Troops', side: 0, count: 5, open: true, stats: true, emp: [0, 2], type: 'dry', form: 'line' };
 const TABS = ['Troops', 'Rival', 'Village', 'Sea', 'World', 'Effects', 'Checks'];
 let checks = [], frames = [], arenaH = '';

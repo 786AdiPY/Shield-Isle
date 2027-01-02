@@ -1,4 +1,4 @@
-/* Shield Isles. The duel: two leaders, a ring of soldiers, three guards.
+/* Sword Isles. The duel: two leaders, a ring of soldiers, three guards.
    A guard and a blow each come from the left, from above or from the right (0, 1, 2), seen by the man who makes them. He stands opposite, so his left is your right.
    A blow on the side you guard is blocked. A heavy blow struck back in the last moment, on that same side, is a parry and leaves him open. A shove opens a guard, a step aside avoids anything. */
 import { DT, LINE, rng } from './world.js';
@@ -61,5 +61,5 @@ function mind(S, t) {
   A.next -= DT; if (F.tired) { I.back = 1; return I; } if (A.next <= 0 && !O.act && !F.act && F.rec <= 0 && F.stun <= 0) { const r = rng(S), bare = [0, 1, 2].filter(g => g !== over(O.g)); I.g = rng(S) < .35 + A.k * .4 ? bare[rng(S) * 2 | 0] : rng(S) * 3 | 0; I[r < .5 ? 'light' : r < .8 ? 'heavy' : 'shove'] = 1; A.next = F.chain > 0 && rng(S) < A.k ? .05 : (.75 + rng(S) * 1.5) * (1.5 - A.k * .6); } else if (!O.act && !F.act && rng(S) < .012) I.g = rng(S) * 3 | 0; return I;
 }
 /* A rival who meets you on open ground may call you out */
-function dare(S, t, me) { const H = capOf(S, 0), tm = S.teams[t], him = S.teams[0]; if (S.dare || S.duel || S.demo || S.arena || !H || H.sea || me.sea || !foe(S, t, 0) || S.time < (him.dared || 60) || H.hp < H.mx * .6 || me.hp < me.mx * .7 || Math.hypot(H.x - me.x, H.y - me.y) > 13) return; him.dared = S.time + 150; S.dare = { by: t, t: 11 }; S.ev.push({ e: 'dare', t, who: 0 }); }
+function dare(S, t, me) { const H = capOf(S, 0), tm = S.teams[t], him = S.teams[0]; if (S.dare || S.duel || S.demo || S.arena || !H || H.sea || me.sea || !foe(S, t, 0) || S.time < (him.dared || 60) || H.hp < H.mx * .6 || me.hp < me.mx * .7 || Math.hypot(H.x - me.x, H.y - me.y) > 13) return; him.dared = S.time + 150; S.dare = { by: t, t: 11, who: 0 }; S.ev.push({ e: 'dare', t, who: 0 }); }
 export { RING, MOVE, PARRY, over, begin, duel, mind, dare, stop };

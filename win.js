@@ -1,4 +1,4 @@
-/* Shield Isles. Big moments: the chapter screens and the ribbon that announces what just happened. */
+/* Sword Isles. Big moments: the chapter screens and the ribbon that announces what just happened. */
 ICON.cup = '<path d="M7 5H2c0 7 3 11 8 12M25 5h5c0 7-3 11-8 12" fill="none" stroke="#e09a00" stroke-width="2.600"/><path d="M7 3h18c0 11-3 17-9 18C10 20 7 14 7 3z" fill="#e2ac3e"/><path d="M10 5h3c0 7 1 10 3 13-4-2-6-7-6-13z" fill="#fff0b8"/><path d="M14 20h4v5h-4z" fill="#e09a00"/><path d="M9 25h14v4H9z" fill="#e2ac3e"/><path d="M9 27.500h14V29H9z" fill="#e09a00"/><path d="M16 7l1.300 2.600 2.900.4-2.100 2 .5 2.900-2.600-1.400-2.600 1.400.5-2.900-2.100-2 2.900-.4z" fill="#f7edd6"/>';
 ICON.medal = '<path d="M9 2h6l3 10h-5zM23 2h-6l-3 10h5z" fill="#d8433b"/><path d="M15 2h2l2 8h-6z" fill="#a52d27"/><circle cx="16" cy="20" r="9" fill="#e2ac3e"/><circle cx="16" cy="20" r="6.500" fill="#e09a00"/><path d="M16 15l1.500 3 3.300.5-2.400 2.300.6 3.300-3-1.600-3 1.600.6-3.300-2.400-2.300 3.300-.5z" fill="#fff0b8"/>';
 ICON.star = '<circle cx="16" cy="16" r="14" fill="#4f7a35"/><path d="M9 16.500l5 5 9.500-11" fill="none" stroke="#fff" stroke-width="4"/>';

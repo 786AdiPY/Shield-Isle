@@ -1,4 +1,4 @@
-/* Shield Isles. Navy: ports, ships, boarding, landings and fighting at sea. Ships are plain records in S.ships, soldiers aboard keep their place in S.units with sea set to the ship. */
+/* Sword Isles. Navy: ports, ships, boarding, landings and fighting at sea. Ships are plain records in S.ships, soldiers aboard keep their place in S.units with sea set to the ship. */
 import { T, W, DT, N, SEA, LINE, SHIELD, CHARGE, VOLLEY, rng, solid, tileOf, steer, seaMap, hasSea, berth, beach, island, coast, plan, field, trail } from './world.js';
 import { perk } from './empires.js';
 import { sky } from './sky.js';
@@ -60,7 +60,7 @@ const beachNear = (S, x, y) => berth(S.map, x, y, 14);
 
 /* ---------- Damage ---------- */
 function wound(S, s, d, by, burn = 0) {
-  if (!alive(s)) return; const tm = S.teams[s.t], cs = s.fl && shipOf(S, s.t); if (S.god && !s.t) d = 0; if (!s.t && by && !S.demo && !S.arena) d *= bot(S).soft; if (cs && tm.stance === SHIELD) d *= .5; d *= 1 - .08 * tm.arm; s.hp -= d; s.hurt = 0; s.crew = Math.max(0, s.crew - d / s.mx * SHIP[s.k].crew * .55); if (burn && !s.calm) { s.burn = Math.max(s.burn, burn); s.by = by; } if (s.hp <= 0) founder(S, s, by);
+  if (!alive(s)) return; const tm = S.teams[s.t], cs = s.fl && shipOf(S, s.t); if (S.god && !s.t) d = 0; if (!s.t && by && !S.demo && !S.arena && !S.lan) d *= bot(S).soft; if (cs && tm.stance === SHIELD) d *= .5; d *= 1 - .08 * tm.arm; s.hp -= d; s.hurt = 0; s.crew = Math.max(0, s.crew - d / s.mx * SHIP[s.k].crew * .55); if (burn && !s.calm) { s.burn = Math.max(s.burn, burn); s.by = by; } if (s.hp <= 0) founder(S, s, by);
 }
 function founder(S, s, by) { // she goes down. Men near a shore may swim, the rest are lost.
   s.hp = 0; s.sink = 5.5; s.task = null; const me = capOf(S, s.t), tm = S.teams[s.t], b = beach(S.map, s.x, s.y, 7); let lost = 0; if (by != null && by !== s.t) { const o = S.teams[by]; o.gold += 20 + SHIP[s.k].cost * .2; o.sunk = (o.sunk || 0) + 1; cheer(o, 8); if (by === 0 && S.st) S.st.sunk = (S.st.sunk || 0) + 1; } cheer(tm, -10);
